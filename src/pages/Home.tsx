@@ -14,7 +14,7 @@ export function Home() {
     <main>
       <Opening />
       <About />
-      <Walk projects={featured} title="Selected projects" />
+      <Walk projects={featured} title="Selected projects" gate />
       <Events />
       <Booths />
       <Services />

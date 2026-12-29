@@ -18,7 +18,20 @@ export interface SceneState {
   /** Pointer drift, -1 to 1 */
   x: number;
   y: number;
+  /** The sheet with the logo cut out of it: size of one logo unit in pixels, 0 when there is no sheet */
+  cut: number;
+  /** Where the middle of the lower plot sits, in pixels from the top left */
+  cutX: number;
+  cutY: number;
+  /** Middle of the logo before it starts to grow */
+  holdX: number;
+  holdY: number;
+  /** Size of the image behind the sheet, 1 fills the screen */
+  view: number;
 }
+
+/** Size of the picture while it is held inside the logo */
+export const HELD = 0.68;
 
 const VERTEX = `#version 300 es
 in vec2 p; out vec2 v;
@@ -29,13 +42,32 @@ precision highp float;
 in vec2 v; out vec4 o;
 uniform sampler2D ia, ib;
 uniform vec2 res, drift;
-uniform float t, za, zb, way;
+uniform float t, za, zb, way, cut, view, dpr;
+uniform vec2 aim, hold;
+const float HELD = ${HELD.toFixed(2)};
 const vec3 LUMA = vec3(.3, .59, .11);
+
+float box(vec2 p, vec2 a, vec2 b) {
+  vec2 d = abs(p - (a + b) * .5) - (b - a) * .5;
+  return length(max(d, 0.)) + min(max(d.x, d.y), 0.);
+}
+float bowl(vec2 p, float y, float x) {
+  return min(box(p, vec2(34., y), vec2(x, y + 54.)), max(length(p - vec2(x, y + 27.)) - 27., 34. - p.x));
+}
+// Distance to the logo in its own units, negative inside
+float logo(vec2 p) {
+  return min(box(p, vec2(0.), vec2(26., 116.)), min(bowl(p, 0., 57.), bowl(p, 62., 65.)));
+}
 
 vec2 frame(float z) {
   float ratio = res.x / res.y / (16. / 9.);
   vec2 uv = vec2(v.x, 1. - v.y) - .5;
   uv *= ratio > 1. ? vec2(1., 1. / ratio) : vec2(ratio, 1.);
+  // While the sheet is closed the whole picture is held inside the logo, and grows with it
+  if (cut > 0.) {
+    vec2 at = vec2(v.x, 1. - v.y) - .5 - (hold / res - .5) * (1. - view) / (1. - HELD);
+    uv = at / view * (ratio > 1. ? vec2(1., 1. / ratio) : vec2(ratio, 1.));
+  }
   return .5 + uv / (1.015 + .055 * z) + drift;
 }
 
@@ -60,12 +92,21 @@ void main() {
   if (local < 1.) color += lit(ia, frame(za), 1. - smoothstep(0., .56, local));
   if (local > 0.) color += lit(ib, frame(zb), smoothstep(.4, 1., local));
   // Settles on ink, not on black
-  color = max(color, vec3(.075, .098, .149) * .55 * sin(min(local, 1.) * 3.1416));
+  color = max(color, vec3(.024, .141, .176) * .55 * sin(min(local, 1.) * 3.1416));
+  if (cut > 0.) {
+    vec2 px = vec2(v.x, 1. - v.y) * res;
+    vec2 p = (px - aim) / cut + vec2(59., 89.);
+    float d = logo(p) * cut;
+    // The sheet has a thickness: it throws a soft shadow on what is behind it
+    float shade = smoothstep(-26. * dpr, 4. * dpr, logo(p - vec2(5., 8.) * dpr / cut) * cut);
+    color *= 1. - .5 * shade;
+    color = mix(color, vec3(.9647, .9804, .9765), smoothstep(-.75, .75, d));
+  }
   o = vec4(color, 1.);
 }`;
 
 export class Scene {
-  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0 };
+  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0, cut: 0, cutX: 0, cutY: 0, holdX: 0, holdY: 0, view: 1 };
   private gl: WebGL2RenderingContext;
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private textures = new Map<number, WebGLTexture>();
@@ -92,7 +133,7 @@ export class Scene {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way']) this.uniforms[name] = gl.getUniformLocation(program, name);
+    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way', 'cut', 'view', 'aim', 'hold', 'dpr']) this.uniforms[name] = gl.getUniformLocation(program, name);
     ['ia', 'ib'].forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
   }
 
@@ -160,6 +201,13 @@ export class Scene {
     gl.uniform1f(u.way, s.way);
     gl.uniform1f(u.za, s.za);
     gl.uniform1f(u.zb, s.zb);
+    // Positions come in page pixels; the canvas may have more or fewer
+    const ratio = this.canvas.width / Math.max(1, this.canvas.clientWidth);
+    gl.uniform1f(u.cut, s.cut * ratio);
+    gl.uniform1f(u.view, s.view);
+    gl.uniform1f(u.dpr, ratio);
+    gl.uniform2f(u.aim, s.cutX * ratio, s.cutY * ratio);
+    gl.uniform2f(u.hold, s.holdX * ratio, s.holdY * ratio);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 

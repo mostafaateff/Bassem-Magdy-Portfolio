@@ -29,7 +29,6 @@ function Case({ project }: { project: Project }) {
     gsap.from('.case-head .mask > *', { yPercent: 112, duration: 1.3, ease: 'expo.out', stagger: 0.09, delay: lit ? 0.15 : 0.7 });
     if (!lit) gsap.from('.case-head button i', { opacity: 1, duration: 1.8, ease: 'power2.inOut', delay: 0.4 });
     gsap.fromTo('.case-about span', { opacity: 0.16 }, { opacity: 1, stagger: 0.1, ease: 'none', scrollTrigger: { trigger: '.case-about', start: 'top 80%', end: 'bottom 55%', scrub: 0.3 } });
-    if (project.notes) gsap.from('.case-sheet .floor', { scaleX: 0, duration: 1.6, ease: 'expo.inOut', scrollTrigger: { trigger: '.case-sheet .floor', start: 'top 95%' } });
     const board = root.querySelector('.case-board');
     if (board) ScrollTrigger.create({ animation: drawUp(board), trigger: board, start: 'top 62%' });
     root.querySelectorAll<HTMLElement>('.case-figure').forEach((figure) => {
@@ -81,7 +80,6 @@ function Case({ project }: { project: Project }) {
         {project.notes && (
           <div className="case-board">
             <Drawing project={project} notes={project.notes} />
-            <i className="floor" />
           </div>
         )}
       </section>

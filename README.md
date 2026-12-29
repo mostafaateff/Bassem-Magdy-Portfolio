@@ -27,13 +27,15 @@ Also update `<title>` in `index.html`.
 ## Spacing, colours and type
 
 Distances and type sizes are the `--edge`, `--col`, `--space`, `--gap` and `--t-*` variables in `src/styles/base.css`. Sections share one 12-column `.grid`.
-All colours are the six variables at the top of `src/styles/base.css`. Headings are Instrument Serif, text is Geist.
+The main colours are the variables at the top of `src/styles/base.css`: petrol, teal and paper, with forest green for depth. `--plots` and `.sheet` draw the floor behind the sections from the logo's own shape. Headings are Instrument Serif, text is Geist.
 The shader in `src/lib/scene.ts` repeats the ink colour, so change it there too.
 
 ## Structure
 
 - `src/pages/` Home, ProjectsPage (`/projects`, everything), EventsPage, BoothsPage, ProjectPage (`/work/<slug>`)
 - `src/sections/` Opening, About, Walk (full-screen projects), Events, Booths, Services, Experience (career to scale, clients and shows), Footer
+- `src/lib/mark.ts` the logo's shape, and the drawing that raises it from a plan to a stand; `src/lib/intro.ts` plays it once per visit
+- The logo cut out of paper before the first project is drawn by the shader in `src/lib/scene.ts`; `openSheet` in `HallView.tsx` moves it. The curtain between pages opens the same way (`drawOpening` in `mark.ts`)
 - `src/components/HallView.tsx` and `src/lib/scene.ts` the change of lights between projects (WebGL2). Keeps only the nearest images in memory, lowers resolution on slow devices, shows plain images without WebGL2
 - `src/lib/transition.tsx` page changes: a clicked render grows into its project page; other moves use the curtain
 - `src/components/EventFan.tsx` events as doors; `src/components/BoothWall.tsx` booths as a gallery wall
@@ -41,6 +43,10 @@ The shader in `src/lib/scene.ts` repeats the ink colour, so change it there too.
 - `src/components/Drawing.tsx` a stand on paper with its parts pointed out
 - `src/components/Header.tsx` the bar, its project index and the mobile menu
 - `src/lib/motion.ts` smooth scroll and `useMotion`; respects reduced motion
+
+## Logo
+
+`public/brand/` has the mark and the full logo as SVG, for light and dark grounds. `public/og.jpg` is the picture shown when the link is shared: put the full address of the site in `og:image` in `index.html`.
 
 ## Deploy
 

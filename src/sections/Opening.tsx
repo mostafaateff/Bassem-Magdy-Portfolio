@@ -4,6 +4,7 @@ import { Drawing, drawUp } from '../components/Drawing';
 import { TitleBlock } from '../components/TitleBlock';
 import { fullName, profile } from '../data/profile';
 import { openers, stand } from '../data/projects';
+import { afterIntro } from '../lib/intro';
 import { gsap, reducedMotion, useMotion } from '../lib/motion';
 import { GoLink } from '../lib/transition';
 
@@ -17,19 +18,21 @@ export function Opening() {
   const project = openers[index];
 
   useMotion(section, () => {
-    gsap
-      .timeline({ defaults: { ease: 'expo.out' } })
+    const time = gsap
+      .timeline({ paused: true, defaults: { ease: 'expo.out' } })
       .from('h1 .mask > *', { yPercent: 112, duration: 1.4, stagger: 0.1 }, 0.1)
       .from('.opening-role > *', { yPercent: 112, duration: 1.1 }, 0.5)
-      .from('.floor', { scaleX: 0, duration: 1.6, ease: 'expo.inOut' }, 0.1)
       .from('.opening-foot', { autoAlpha: 0, duration: 0.8, ease: 'none' }, 1.1);
+    return afterIntro(() => time.play());
   });
 
   useMotion(
     board,
     (root) => {
-      drawUp(root, first.current ? 0.5 : 0).eventCallback('onComplete', () => (busy.current = false));
+      const time = drawUp(root, first.current ? 0.5 : 0).eventCallback('onComplete', () => (busy.current = false));
       first.current = false;
+      time.pause(0);
+      return afterIntro(() => time.play());
     },
     [index],
   );
@@ -68,7 +71,6 @@ export function Opening() {
       <div className="opening-board" ref={board} key={project.slug}>
         <Drawing project={project} notes={project.notes ?? []} eager />
       </div>
-      <i className="floor" />
       <div className="opening-foot">
         <TitleBlock
           cells={[

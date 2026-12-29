@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { Mark } from '../components/Logo';
 import { fullName } from '../data/profile';
 import { bySlug, render } from '../data/projects';
+import { endIntro, introPlays } from './intro';
+import { drawBuild, drawOpening } from './mark';
 import { ScrollTrigger, gsap, reducedMotion, scrollTo } from './motion';
 
 type Go = (to: string, image?: Element | null) => void;
@@ -70,7 +71,33 @@ function land() {
 export function Curtain({ children }: { children: ReactNode }) {
   const curtain = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLSpanElement>(null);
-  const walls = () => curtain.current!.querySelectorAll('.mark path');
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const build = useRef({ line: 0, fill: 0, rise: 0 });
+  const veil = useRef<HTMLCanvasElement>(null);
+  const draw = () => canvas.current && drawBuild(canvas.current, build.current);
+
+  /** The stand lies down into its plan, the plan becomes an opening, and the page is behind it. */
+  const open = useCallback((time: gsap.core.Timeline, at: gsap.Position) => {
+    const through = { t: 0 };
+    let logo = new DOMRect();
+    const paint = () => drawOpening(veil.current!, logo, through.t);
+    return time
+      .addLabel('open', at)
+      .to(title.current, { yPercent: -110, duration: 0.35, ease: 'expo.in' }, 'open')
+      .to(build.current, { rise: 0, duration: 0.5, ease: 'power3.inOut', onUpdate: draw }, 'open')
+      .add(() => {
+        logo = canvas.current!.getBoundingClientRect();
+        paint();
+        gsap.set(curtain.current, { background: 'none' });
+      }, 'open+=0.5')
+      .to(canvas.current, { opacity: 0, duration: 0.2, ease: 'none' }, 'open+=0.5')
+      .to(through, { t: 1, duration: 0.95, ease: 'power3.inOut', onUpdate: paint }, 'open+=0.52')
+      .add(() => {
+        veil.current!.width = 0;
+        gsap.set(curtain.current, { yPercent: 100, clearProps: 'background' });
+        gsap.set(canvas.current, { opacity: 1 });
+      });
+  }, []);
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const type = useNavigationType();
@@ -92,24 +119,43 @@ export function Curtain({ children }: { children: ReactNode }) {
     busy.current = false;
     if (reducedMotion) return;
     if (inFlight()) return land();
-    gsap
-      .timeline({ delay: 0.05 })
-      .to(title.current, { yPercent: -110, duration: 0.35, ease: 'expo.in' })
-      .to(walls(), { scaleX: 0, duration: 0.35, ease: 'expo.in' }, 0)
-      .to(curtain.current, { yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, 0.05)
-      .set(curtain.current, { yPercent: 100 });
-  }, [pathname, type]);
+    // Back and forward buttons arrive without a curtain
+    if (type === 'POP') return;
+    open(gsap.timeline(), 0.05);
+  }, [pathname, type, open]);
 
   useLayoutEffect(() => {
     history.scrollRestoration = 'manual';
     // y: 0 clears the stylesheet's offset, which GSAP would otherwise add to its own
-    gsap.set(curtain.current, { y: 0, yPercent: 100 });
+    const intro = introPlays();
+    gsap.set(curtain.current, { y: 0, yPercent: intro ? 0 : 100 });
+    let time: gsap.core.Timeline | undefined;
+    // Anyone in a hurry can skip it by touching anything
+    const skip = () => void time?.timeScale(5);
+    const events = ['pointerdown', 'wheel', 'keydown', 'touchmove'];
+    if (intro) {
+      title.current!.textContent = fullName;
+      const state = Object.assign(build.current, { line: 0, fill: 0, rise: 0 });
+      events.forEach((name) => window.addEventListener(name, skip, { passive: true }));
+      time = gsap
+        .timeline({ onUpdate: () => void draw(), onComplete: () => events.forEach((name) => window.removeEventListener(name, skip)) })
+        .to(state, { line: 1, duration: 0.75, ease: 'power2.inOut' })
+        .to(state, { fill: 1, duration: 0.35, ease: 'none' }, 0.55)
+        .to(state, { rise: 1, duration: 1.15, ease: 'power3.inOut' }, 0.75)
+        .fromTo(title.current, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: 'expo.out' }, 1)
+        .add(endIntro, 2.65);
+      open(time, 2.05);
+    }
     const remember = () => {
       if (!busy.current) positions.current.set(current.current, window.scrollY);
     };
     window.addEventListener('scroll', remember, { passive: true });
-    return () => window.removeEventListener('scroll', remember);
-  }, []);
+    return () => {
+      time?.kill();
+      events.forEach((name) => window.removeEventListener(name, skip));
+      window.removeEventListener('scroll', remember);
+    };
+  }, [open]);
 
   const go = useCallback<Go>(
     (to, image) => {
@@ -131,8 +177,8 @@ export function Curtain({ children }: { children: ReactNode }) {
       gsap
         .timeline({ onComplete: leave })
         .fromTo(curtain.current, { yPercent: 100 }, { yPercent: 0, duration: 0.6, ease: 'expo.inOut' })
-        // The two walls of the mark fold out from their shared corner
-        .fromTo(walls(), { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'expo.out', stagger: 0.05 }, 0.2)
+        // The plan of the logo goes up as a stand while the next page gets ready
+        .fromTo(build.current, { line: 1, fill: 1, rise: 0 }, { rise: 1, duration: 0.85, ease: 'power3.out', onUpdate: draw }, 0.2)
         .fromTo(title.current, { yPercent: 110 }, { yPercent: 0, duration: 0.5, ease: 'expo.out' }, 0.25);
     },
     [navigate],
@@ -142,7 +188,8 @@ export function Curtain({ children }: { children: ReactNode }) {
     <GoContext.Provider value={go}>
       {children}
       <div ref={curtain} className="curtain dark" aria-hidden="true">
-        <Mark />
+        <canvas ref={veil} className="curtain-veil" />
+        <canvas ref={canvas} />
         <div className="mask">
           <span ref={title} />
         </div>

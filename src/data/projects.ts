@@ -47,7 +47,7 @@ const all: Project[] = [
     ],
   },
   {
-    slug: 'ktc', name: 'KTC Hospitality', kind: 'Hotel supplier stand', ratio: 2.665, images: 3,
+    slug: 'ktc', name: 'KTC Hospitality', kind: 'Hotel supplier stand', ratio: 2.687, images: 3,
     line: 'Hotel linen, displayed like jewellery.',
     about: 'A round pavilion for a hotel textile supplier. Curved shelves of towels and pillows glow from behind, and the product itself becomes the wall finish.',
     notes: [

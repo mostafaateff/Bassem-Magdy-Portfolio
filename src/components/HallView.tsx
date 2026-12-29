@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { render, type Project } from '../data/projects';
 import { reducedMotion } from '../lib/motion';
-import { Scene } from '../lib/scene';
+import { HELD, Scene, type SceneState } from '../lib/scene';
 
 /** Seconds the lights take to move from one project to the next */
 const CHANGE = 1.5;
@@ -12,6 +12,8 @@ interface Props {
   target: number;
   /** Position in the list as the reader scrolls, e.g. 2.4. Read every frame, so it is not state */
   at: RefObject<number>;
+  /** How far the reader is through the opening sheet, 0 to 1. Without it there is no sheet */
+  gate?: RefObject<number>;
   /** The lights have started to go down */
   onLeave: () => void;
   /** The lights of this project are coming up */
@@ -22,7 +24,7 @@ interface Props {
  * Full-screen renders that hand over to each other by light. The change runs on its own clock, so
  * it always finishes cleanly wherever the reader stops scrolling.
  */
-export function HallView({ projects, target, at, onLeave, onArrive }: Props) {
+export function HallView({ projects, target, at, gate, onLeave, onArrive }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const calls = useRef({ onLeave, onArrive });
@@ -60,6 +62,7 @@ export function HallView({ projects, target, at, onLeave, onArrive }: Props) {
     let ageA = 0;
     let ageB = 0;
     let time = 0;
+    let through = gate?.current ?? 1;
     const s = scene.state;
     s.a = s.b = wanted.current;
     const pointer = { x: 0, y: 0 };
@@ -108,6 +111,11 @@ export function HallView({ projects, target, at, onLeave, onArrive }: Props) {
       const ease = 1 - Math.exp(-step / 0.35);
       s.x += (pointer.x - s.x) * ease;
       s.y += (pointer.y - s.y) * ease;
+      // The sheet follows the scroll with a little weight, so single wheel steps never show
+      const goal = gate?.current ?? 1;
+      through = Math.abs(goal - through) > 0.7 ? goal : through + (goal - through) * (1 - Math.exp(-step / 0.14));
+      if (Math.abs(goal - through) < 0.0004) through = goal;
+      openSheet(s, through, size.width, size.height);
       s.za = camera(s.a, ageA);
       s.zb = camera(s.b, ageB);
       scene.draw();
@@ -164,13 +172,38 @@ export function HallView({ projects, target, at, onLeave, onArrive }: Props) {
       window.removeEventListener('pointermove', move);
       scene.dispose();
     };
-  }, [projects, plain, at]);
+  }, [projects, plain, at, gate]);
 
   const still = projects[plain ? target : 0];
   return (
-    <div ref={box} className="hall" data-live={live} role="img" aria-label={projects[target].name}>
+    <div ref={box} className="hall" data-live={live} data-plain={plain} role="img" aria-label={projects[target].name}>
       {!live && <img key={still.slug} src={render(still)} alt="" loading="lazy" />}
       <canvas ref={canvas} />
     </div>
   );
+}
+
+/**
+ * Places the sheet for one moment of the way through it. The logo grows from a fixed point inside
+ * its lower plot at an even pace, so it feels like walking forward and not like a zoom.
+ */
+function openSheet(s: SceneState, through: number, w: number, h: number) {
+  if (through >= 1) {
+    s.cut = 0;
+    s.view = 1;
+    return;
+  }
+  const first = Math.min((h * 0.6) / 116, (w * 0.6) / 92);
+  s.holdX = w / 2;
+  s.holdY = h * (w < h ? 0.5 : 0.45);
+  s.cutX = s.holdX + 13 * first;
+  s.cutY = s.holdY + 31 * first;
+  // Large enough for the lower plot to pass every corner of the screen
+  const last = Math.max(s.cutX / 23, (w - s.cutX) / 21, s.cutY / 21, (h - s.cutY) / 21) * 1.12;
+  // Slow start, slow end, even in between
+  const t = through < 0.5 ? 2 * through * through * (1 - 0.35) + 0.35 * through : 1 - (2 * (1 - through) ** 2 * (1 - 0.35) + 0.35 * (1 - through));
+  s.cut = first * (last / first) ** t;
+  // The picture reaches full size before the logo leaves the screen
+  const grown = Math.min(1, t / 0.55);
+  s.view = HELD + (1 - HELD) * grown * grown * (3 - 2 * grown);
 }

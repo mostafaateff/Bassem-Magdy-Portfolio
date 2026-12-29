@@ -43,14 +43,15 @@ export function lockScroll(locked: boolean) {
 }
 
 /** Runs GSAP code scoped to an element, rebuilt when the layout switches between phone and desktop. */
-export function useMotion(ref: RefObject<HTMLElement | null>, build: (root: HTMLElement, wide: boolean) => void, deps: unknown[] = []) {
+export function useMotion(ref: RefObject<HTMLElement | null>, build: (root: HTMLElement, wide: boolean) => void | (() => void), deps: unknown[] = []) {
   const latest = useRef(build);
   latest.current = build;
   useLayoutEffect(() => {
     if (reducedMotion || !ref.current) return;
     const media = gsap.matchMedia(ref.current);
     media.add({ wide: '(min-aspect-ratio: 1/1)', tall: '(max-aspect-ratio: 999/1000)' }, (context) => {
-      if (ref.current) latest.current(ref.current, Boolean(context.conditions?.wide));
+      // A returned function runs when the motion is torn down
+      return ref.current ? latest.current(ref.current, Boolean(context.conditions?.wide)) : undefined;
     });
     return () => media.revert();
     // eslint-disable-next-line react-hooks/exhaustive-deps
