@@ -27,6 +27,7 @@ interface Props {
 export function HallView({ projects, target, at, gate, onLeave, onArrive }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const area = useRef<HTMLElement>(null);
   const calls = useRef({ onLeave, onArrive });
   calls.current = { onLeave, onArrive };
   const wanted = useRef(target);
@@ -50,7 +51,12 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
       setPlain(true);
       return;
     }
-    let size = { width: el.clientWidth, height: el.clientHeight };
+    // Held here, because refs are already empty when the page is being left
+    const [pin, part] = [el.parentElement!, area.current!];
+    const measure = () => ({ width: el.clientWidth, height: el.clientHeight, seen: pin.clientHeight, area: part.clientHeight });
+    let size = measure();
+    let seen = size.seen;
+    let room = size.area;
     let scale = Math.min(window.devicePixelRatio || 1, 1.5);
     let frame = 0;
     let last = 0;
@@ -116,7 +122,11 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
       const goal = gate?.current ?? 1;
       through = Math.abs(goal - through) > 0.7 ? goal : through + (goal - through) * (1 - Math.exp(-step / 0.14));
       if (Math.abs(goal - through) < 0.0004) through = goal;
-      if (phone.matches) openPhone(s, through, size.width, size.height);
+      // The address bar comes and goes: the picture glides to its new place
+      const glide = 1 - Math.exp(-step / 0.12);
+      seen += (size.seen - seen) * glide;
+      room += (size.area - room) * glide;
+      if (phone.matches) openPhone(s, through, size.width, size.height, seen, room);
       else openSheet(s, through, size.width, size.height);
       s.za = camera(s.a, ageA);
       s.zb = camera(s.b, ageB);
@@ -139,9 +149,9 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
     };
 
     const resize = new ResizeObserver(() => {
-      size = { width: el.clientWidth, height: el.clientHeight };
+      size = measure();
     });
-    resize.observe(el);
+    [el, pin, part].forEach((box) => resize.observe(box));
     const visible = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(frame);
       last = 0;
@@ -182,7 +192,7 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
       {!live && <img key={still.slug} src={render(still)} alt="" loading="lazy" />}
       <canvas ref={canvas} />
       {/* The part of the screen the picture covers: a project page opens from here */}
-      <i className="hall-area" />
+      <i ref={area} className="hall-area" />
     </div>
   );
 }
@@ -214,8 +224,6 @@ function openSheet(s: SceneState, through: number, w: number, h: number) {
   s.view = HELD + (1 - HELD) * grown * grown * (3 - 2 * grown);
 }
 
-/** Share of a phone screen the picture keeps once the caption is under it. Same as .hall-area */
-const AREA = 0.58;
 const smooth = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
@@ -224,19 +232,26 @@ const smooth = (t: number) => {
 /**
  * The same walk on a phone, in two moves. The logo stands in the middle of the screen and grows
  * until the stand fills all of it. Then the picture draws up and makes room for the caption.
+ * `seen` is the part of the canvas above the browser's own bar, `area` the part the picture keeps.
  */
-function openPhone(s: SceneState, through: number, w: number, h: number) {
+function openPhone(s: SceneState, through: number, w: number, h: number, seen: number, area: number) {
+  const middle = seen / 2;
+  // Tall enough to reach the end of the canvas from the middle of what is seen
+  const full = 2 * (h - middle);
+  const place = (top: number, height: number) => {
+    s.picH = height / h;
+    s.picY = (top + height / 2) / h;
+  };
   const settled = smooth((through - 0.76) / 0.24);
   s.view = 1;
   s.cut = 0;
-  s.picH = 1 - (1 - AREA) * settled;
-  s.picY = s.picH / 2;
+  place((middle - full / 2) * (1 - settled), full + (area - full) * settled);
   const p = through / 0.74;
   if (p >= 1) return;
 
-  const first = Math.min((h * 0.42) / 116, (w * 0.64) / 92);
+  const first = Math.min((seen * 0.42) / 116, (w * 0.64) / 92);
   s.holdX = w / 2;
-  s.holdY = h / 2;
+  s.holdY = middle;
   s.cutX = s.holdX + 13 * first;
   s.cutY = s.holdY + 31 * first;
   const last = Math.max(s.cutX / 23, (w - s.cutX) / 21, s.cutY / 21, (h - s.cutY) / 21) * 1.12;
@@ -245,9 +260,9 @@ function openPhone(s: SceneState, through: number, w: number, h: number) {
   s.cut = first * (last / first) ** t;
   // The picture starts a little larger than the logo, so the whole stand is seen through it, and
   // is as tall as the screen by the time the top of the logo leaves
-  const start = Math.min(1, (116 * first * 1.2) / h);
-  const edge = Math.log((h / 2 + 31 * first) / 89 / first) / Math.log(last / first);
-  const needed = Math.min(1, ((89 * s.cut - 31 * first) * 2.04) / h);
-  s.picH = Math.max(needed, start + (1 - start) * smooth(t / edge));
-  s.picY = 0.5;
+  const start = Math.min(full, 116 * first * 1.2);
+  const edge = Math.log((middle + 31 * first) / 89 / first) / Math.log(last / first);
+  const needed = Math.min(full, (89 * s.cut - 31 * first) * 2.04);
+  const height = Math.max(needed, start + (full - start) * smooth(t / edge));
+  place(middle - height / 2, height);
 }

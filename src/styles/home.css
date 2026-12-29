@@ -102,6 +102,8 @@
 .walk-bars button:hover span, .walk-bars button:focus-visible span { opacity: 1; }
 .walk-bars button:first-child span { left: 0; transform: none; }
 .walk-bars button:last-child span { left: auto; right: 0; transform: none; }
+/* A tap leaves the name open on a touch screen, on top of the button. The caption already says it */
+@media (hover: none) { .walk-bars span { display: none; } }
 @keyframes rise { from { transform: translateY(110%); } }
 @keyframes uncover { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 round 12px); } }
 
@@ -231,14 +233,19 @@
   .proof-tools ul { grid-template-columns: 1fr; gap: 8px; }
   .proof-years .proof-number { font-size: 11rem; margin-top: 18px; }
   .proof-doors { flex: none; height: 150px; }
-  /* The canvas fills the screen, so the stand can fill it too on the way in. The picture then keeps
-     the top 58%: the same share as AREA in HallView */
-  .hall img, .hall-area { bottom: auto; height: 58%; }
-  .walk-pin::after { background: linear-gradient(rgb(6 36 45 / 0.6), transparent 18%), linear-gradient(transparent 40%, var(--ink) 58%); }
+  /* The pin follows the visible screen, so the bars stay on its lower edge when the address bar slides
+     away. The canvas keeps the tallest size (100vh) and never has to be resized while scrolling */
+  .walk-pin { --screen: 100vh; --area: max(46vh, calc(var(--screen) - 288px)); height: var(--screen); }
+  @supports (height: 100dvh) { .walk-pin { --screen: 100dvh; } }
+  .hall { bottom: auto; height: 100vh; }
+  /* The picture takes everything the caption leaves. HallView measures .hall-area */
+  .hall img, .hall-area { bottom: auto; height: var(--area); }
+  .walk-pin::after { background: linear-gradient(rgb(6 36 45 / 0.6), transparent 18%), linear-gradient(transparent calc(var(--area) - 110px), var(--ink) var(--area)); }
   .cine { row-gap: 14px; }
   .cine h1, .cine h3, .cine-text, .cine .button, .cine-side { grid-column: 1 / -1; justify-self: start; }
   .cine-side { order: -1; width: 62%; }
-  .walk .cine { inset: auto var(--edge) 48px; }
+  .walk .cine { inset: auto var(--edge) calc(40px + env(safe-area-inset-bottom)); }
+  .walk-bars { bottom: env(safe-area-inset-bottom); }
   .fan, .page .fan { flex-direction: column; height: auto; }
   .fan-door, .fan-door[data-open='true'] { flex: none; height: 64vw; }
   .fan-door::after, .fan-spine { display: none; }
