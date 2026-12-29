@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { render, type Project } from '../data/projects';
-import { gsap, useMotion } from '../lib/motion';
+import { HIDDEN, gsap, useMotion } from '../lib/motion';
 import { GoLink } from '../lib/transition';
 
 /** Column widths of each row, out of twelve. The pattern repeats down the page. */
@@ -26,7 +26,7 @@ export function BoothWall({ projects }: { projects: Project[] }) {
   useMotion(wall, (root) => {
     root.querySelectorAll<HTMLElement>('.wall-row').forEach((row) => {
       gsap.from(row.querySelectorAll('.print-light'), { opacity: 1, duration: 1.3, ease: 'power2.inOut', stagger: 0.16, scrollTrigger: { trigger: row, start: 'top 78%' } });
-      gsap.from(row.querySelectorAll('.mask > *'), { yPercent: 112, duration: 1.1, ease: 'expo.out', stagger: 0.1, scrollTrigger: { trigger: row.querySelector('.print-text'), start: 'top 98%' } });
+      gsap.from(row.querySelectorAll('.mask > *'), { yPercent: HIDDEN, duration: 1.1, ease: 'expo.out', stagger: 0.1, scrollTrigger: { trigger: row.querySelector('.print-text'), start: 'top 98%' } });
     });
     root.querySelectorAll<HTMLElement>('.print').forEach((print) => {
       gsap.fromTo(print.querySelectorAll('.print-frame img'), { yPercent: -4 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: print, start: 'top bottom', end: 'bottom top', scrub: true } });

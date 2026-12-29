@@ -14,6 +14,9 @@ const waiting = new Set<() => void>();
 
 export const introPlays = () => playing;
 
+/** Makes the next page wait too, while the curtain between two pages is closed */
+export const holdPage = () => void (playing = true);
+
 export function endIntro() {
   if (!playing) return;
   playing = false;

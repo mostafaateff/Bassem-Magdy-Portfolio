@@ -5,11 +5,15 @@ import { HELD, Scene, type SceneState } from '../lib/scene';
 
 /** Seconds the lights take to move from one project to the next */
 const CHANGE = 1.5;
+/** The same between two views of one project */
+const SWAP = 0.9;
 
 interface Props {
   projects: Project[];
   /** Project that should be on screen */
   target: number;
+  /** Which of its renders, 1 is the main one */
+  view?: number;
   /** Position in the list as the reader scrolls, e.g. 2.4. Read every frame, so it is not state */
   at: RefObject<number>;
   /** How far the reader is through the opening sheet, 0 to 1. Without it there is no sheet */
@@ -18,35 +22,41 @@ interface Props {
   onLeave: () => void;
   /** The lights of this project are coming up */
   onArrive: (index: number) => void;
+  /** Another render of the same project is fully lit */
+  onView?: () => void;
 }
 
 /**
  * Full-screen renders that hand over to each other by light. The change runs on its own clock, so
  * it always finishes cleanly wherever the reader stops scrolling.
  */
-export function HallView({ projects, target, at, gate, onLeave, onArrive }: Props) {
+export function HallView({ projects, target, view = 1, at, gate, onLeave, onArrive, onView }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLElement>(null);
-  const calls = useRef({ onLeave, onArrive });
-  calls.current = { onLeave, onArrive };
-  const wanted = useRef(target);
-  wanted.current = target;
+  const calls = useRef({ onLeave, onArrive, onView });
+  calls.current = { onLeave, onArrive, onView };
+  // The scene numbers its images: main renders first, then all second views, then all third ones
+  const count = projects.length;
+  const key = target + count * (view - 1);
+  const wanted = useRef(key);
+  wanted.current = key;
   const prepare = useRef<(index: number) => void>(() => undefined);
   const [live, setLive] = useState(false);
   const [plain, setPlain] = useState(reducedMotion);
 
   useEffect(() => {
-    if (plain) calls.current.onArrive(target);
-    else prepare.current(target);
-  }, [target, plain]);
+    if (!plain) return void prepare.current(key);
+    if (view === 1) calls.current.onArrive(target);
+    calls.current.onView?.();
+  }, [key, target, view, plain]);
 
   useEffect(() => {
     if (plain) return;
     const el = box.current!;
     let scene: Scene;
     try {
-      scene = new Scene(canvas.current!, projects.map((p) => render(p)));
+      scene = new Scene(canvas.current!, [1, 2, 3].flatMap((n) => projects.map((p) => render(p, n))));
     } catch {
       setPlain(true);
       return;
@@ -65,6 +75,7 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
     let shown = false;
     let settled = 0;
     let arrived = true;
+    let same = false;
     // Seconds each of the two images has been on screen
     let ageA = 0;
     let ageB = 0;
@@ -96,22 +107,25 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
         s.b = wanted.current;
         s.way = s.b > s.a ? 1 : -1;
         time = ageB = 0;
-        arrived = false;
-        calls.current.onLeave();
+        // Another view of the same project leaves the caption alone
+        same = s.a % count === s.b % count;
+        arrived = same;
+        if (!same) calls.current.onLeave();
       }
       if (s.a !== s.b) {
         // Hurry when the reader is already past the project being lit
         time += step * (wanted.current === s.b ? 1 : 1.7);
-        const t = Math.min(1, time / CHANGE);
+        const t = Math.min(1, time / (same ? SWAP : CHANGE));
         s.mix = t * t * (3 - 2 * t);
         if (!arrived && t > 0.46) {
           arrived = true;
-          calls.current.onArrive(s.b);
+          calls.current.onArrive(s.b % count);
         }
         if (t === 1) {
           s.a = s.b;
           s.mix = 0;
           ageA = ageB;
+          if (same) calls.current.onView?.();
         }
       }
       ageA += step;
@@ -130,8 +144,8 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
       shot += (size.shot - shot) * glide;
       if (phone.matches) openPhone(s, through, size.width, size.height, seen, top, shot);
       else openSheet(s, through, size.width, size.height);
-      s.za = camera(s.a, ageA);
-      s.zb = camera(s.b, ageB);
+      s.za = camera(s.a % count, ageA);
+      s.zb = camera(s.b % count, ageB);
       scene.draw();
       if (!shown && scene.has(s.a)) {
         shown = true;
@@ -141,13 +155,14 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
 
     // The project asked for comes first, then its neighbours, one at a time
     prepare.current = async (index) => {
-      for (const i of [index, index + 1, index - 1, index + 2]) {
-        if (i < 0 || i >= projects.length) continue;
-        if (Math.abs(wanted.current - index) > 1) return;
+      const own = index % count;
+      for (const i of [index, own + 1, own - 1, own + 2, own]) {
+        if (i < 0 || (i !== index && i >= count)) continue;
+        if (Math.abs((wanted.current % count) - own) > 1) return;
         await scene.load(i).catch(() => undefined);
       }
-      const now = wanted.current;
-      scene.keep([s.a, s.b, now - 2, now - 1, now, now + 1, now + 2]);
+      const now = wanted.current % count;
+      scene.keep([s.a, s.b, wanted.current, now - 2, now - 1, now, now + 1, now + 2]);
     };
 
     const resize = new ResizeObserver(() => {
@@ -186,15 +201,15 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
       window.removeEventListener('pointermove', move);
       scene.dispose();
     };
-  }, [projects, plain, at, gate]);
+  }, [projects, count, plain, at, gate]);
 
   const still = projects[plain ? target : 0];
   return (
     <div ref={box} className="hall" data-live={live} data-plain={plain} role="img" aria-label={projects[target].name}>
-      {!live && <img key={still.slug} src={render(still)} alt="" loading="lazy" />}
+      {!live && <img key={`${still.slug}-${view}`} src={render(still, plain ? view : 1)} alt="" loading="lazy" />}
       <canvas ref={canvas} />
       {/* The part of the screen the picture covers: a project page opens from here */}
-      <i ref={area} className="hall-area" />
+      <i ref={area} className="hall-area" data-view={view} />
     </div>
   );
 }

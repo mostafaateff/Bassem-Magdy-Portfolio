@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ButtonFace } from '../components/Controls';
 import { HallView } from '../components/HallView';
 import { render, type Project } from '../data/projects';
-import { reducedMotion, scrollTo } from '../lib/motion';
+import { gsap, reducedMotion, scrollTo } from '../lib/motion';
 import { GoLink } from '../lib/transition';
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
 const GATE = 1.7;
 
 /** One full screen, one project at a time. Scrolling chooses the project; the lights do the rest. */
-export function Walk({ projects, title, main = false, gate = false }: Props) {
+export function Walk({ projects, title, main: heading = false, gate = false }: Props) {
   const section = useRef<HTMLElement>(null);
   const range = useRef({ top: 0, length: 1, gate: 1 });
   const at = useRef(0);
@@ -27,6 +27,9 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
   const [target, setTarget] = useState(0);
   const [current, setCurrent] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  /** Set once someone swaps the main render: which project, what is large now, what is small */
+  const [picked, setPicked] = useState<{ index: number; main: number; side: number[] } | null>(null);
+  const swap = useRef<{ land: () => void; drop: () => void } | null>(null);
   const count = projects.length;
   const screens = gate && !reducedMotion ? GATE : 0;
 
@@ -68,10 +71,16 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
     };
   }, [count, screens]);
 
-  const onLeave = useCallback(() => setLeaving(true), []);
+  const onLeave = useCallback(() => {
+    swap.current?.drop();
+    setLeaving(true);
+  }, []);
+  const onView = useCallback(() => swap.current?.land(), []);
+  useEffect(() => () => swap.current?.drop(), []);
   const onArrive = useCallback((index: number) => {
     setCurrent(index);
     setLeaving(false);
+    setPicked((now) => (now && now.index !== index ? null : now));
   }, []);
 
   // Jumps in one step: the lights cover the distance, not the scroll
@@ -80,8 +89,19 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
     scrollTo(top + (length * i) / (count - 1), true);
   };
 
-  const Title = main ? 'h1' : 'h2';
+  const Title = heading ? 'h1' : 'h2';
   const project = projects[current];
+  const main = picked?.index === current ? picked.main : 1;
+  const side = picked?.index === current ? picked.side : [2, 3].filter((view) => view <= project.images);
+
+  /** The small render takes the place of the large one, and the large one takes its place. */
+  const pick = (slot: number, button: HTMLElement) => {
+    if (swap.current || current !== target || leaving) return;
+    const next = side[slot];
+    if (!reducedMotion) swap.current = trade(button, render(project, next, true), render(project, main, true), () => (swap.current = null));
+    setPicked({ index: current, main: next, side: side.map((view, i) => (i === slot ? main : view)) });
+  };
+
   return (
     <section ref={section} className="walk dark" id="projects" data-tone={screens ? undefined : 'ink'} style={{ '--count': count, '--gate': screens } as React.CSSProperties}>
       {screens > 0 && (
@@ -92,7 +112,7 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
       )}
       <Title className="sr-only">{title}</Title>
       <div className="walk-pin">
-        <HallView projects={projects} target={target} at={at} gate={screens ? gateAt : undefined} onLeave={onLeave} onArrive={onArrive} />
+        <HallView projects={projects} target={target} view={picked?.index === target ? picked.main : 1} at={at} gate={screens ? gateAt : undefined} onLeave={onLeave} onArrive={onArrive} onView={onView} />
         <div className="cine grid" key={project.slug} data-leaving={leaving}>
           <h3 className="mask" data-long={project.name.length > 15}>
             <span>{project.name}</span>
@@ -108,8 +128,12 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
           <GoLink to={`/work/${project.slug}`} from=".walk .hall-area" className="button">
             <ButtonFace>View project</ButtonFace>
           </GoLink>
-          <div className="cine-side" aria-hidden="true">
-            {[2, 3].map((view) => view <= project.images && <img key={view} src={render(project, view, true)} alt="" decoding="async" />)}
+          <div className="cine-side">
+            {side.map((view, slot) => (
+              <button key={slot} onClick={(e) => pick(slot, e.currentTarget)} aria-label={`Show view ${view} of ${project.name} large`}>
+                <img key={view} src={render(project, view, true)} alt="" decoding="async" />
+              </button>
+            ))}
           </div>
         </div>
         <div className="walk-bars">
@@ -128,4 +152,75 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
       </div>
     </section>
   );
+}
+
+/**
+ * Two copies cross over: the small render grows into the large one's place while the large one
+ * shrinks into the empty frame. `land` is called when the real picture is lit underneath.
+ */
+function trade(button: HTMLElement, small: string, large: string, done: () => void) {
+  const pin = button.closest<HTMLElement>('.walk-pin')!;
+  const base = pin.getBoundingClientRect();
+  const frame = button.getBoundingClientRect();
+  const place = pin.querySelector('.hall-area')!.getBoundingClientRect();
+  // A full screen shows the middle of the render, so the copy is as large as the uncropped picture
+  const width = Math.max(place.width, (place.height * 16) / 9);
+  const height = (width * 9) / 16;
+  const whole = { x: place.left - base.left + (place.width - width) / 2, y: place.top - base.top + (place.height - height) / 2 };
+  // Frames are a little less wide than a render on large screens
+  const scale = Math.max(frame.width / width, frame.height / height);
+  const [cutX, cutY] = [(width - frame.width / scale) / 2, (height - frame.height / scale) / 2];
+  const held = { x: frame.left - base.left - cutX * scale, y: frame.top - base.top - cutY * scale, scale };
+  const inset = (x: number, y: number, r: number) => `inset(${y}px ${x}px ${y}px ${x}px round ${r}px)`;
+
+  const layer = document.createElement('div');
+  layer.className = 'walk-swap';
+  const [down, up] = [large, small].map((src) => {
+    const image = new Image();
+    image.src = src;
+    image.alt = '';
+    image.style.width = `${width}px`;
+    layer.append(image);
+    return image;
+  });
+  pin.append(layer);
+  button.style.opacity = '0';
+
+  let flown = false;
+  let lit = false;
+  let over = false;
+  const finish = () => {
+    if (over) return;
+    over = true;
+    time.kill();
+    window.clearTimeout(late);
+    button.style.opacity = '';
+    layer.remove();
+    done();
+  };
+  const settle = () => {
+    if (over || !flown || !lit) return;
+    button.style.opacity = '';
+    gsap.to(layer, { opacity: 0, duration: 0.3, ease: 'none', onComplete: finish });
+  };
+  const time = gsap
+    .timeline({ defaults: { duration: 0.85, ease: 'power3.inOut' } })
+    .fromTo(up, { x: held.x, y: held.y, scale, clipPath: inset(cutX, cutY, 12 / scale) }, { x: whole.x, y: whole.y, scale: 1, clipPath: inset(0, 0, 0) }, 0)
+    .fromTo(down, { x: whole.x, y: whole.y, scale: 1, clipPath: inset(0, 0, 0) }, { x: held.x, y: held.y, scale, clipPath: inset(cutX, cutY, 12 / scale) }, 0)
+    .add(() => {
+      flown = true;
+      settle();
+    });
+  // If the large file never arrives the copy still gives way
+  const late = window.setTimeout(() => {
+    lit = true;
+    settle();
+  }, 8000);
+  return {
+    land: () => {
+      lit = true;
+      settle();
+    },
+    drop: finish,
+  };
 }

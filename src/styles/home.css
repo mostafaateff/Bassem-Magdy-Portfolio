@@ -87,8 +87,15 @@
 .cine-text .mask:first-child { color: var(--accent); }
 .cine .button { grid-column: 8 / span 2; justify-self: end; }
 .cine-side { grid-column: 10 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cine-side img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; animation: uncover 0.9s var(--ease) both; }
-.cine-side img + img { animation-delay: 0.08s; }
+.cine-side button { display: block; border-radius: 12px; overflow: hidden; transition: transform 0.5s var(--ease), box-shadow 0.3s; }
+@media (min-width: 901px) { .cine-side button:hover { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent); } }
+.cine-side button:active { transform: scale(0.96); }
+.cine-side img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.cine-side button { animation: uncover 0.9s var(--ease) backwards; }
+.cine-side button + button { animation-delay: 0.08s; }
+/* Two renders on their way to each other's place, under the caption */
+.walk-swap { position: absolute; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; }
+.walk-swap img { position: absolute; top: 0; left: 0; max-width: none; aspect-ratio: 16 / 9; object-fit: cover; transform-origin: 0 0; will-change: transform; }
 .cine[data-leaving='true'] { opacity: 0; }
 .walk .cine .mask > * { animation: rise 0.9s var(--ease) both; }
 .walk .cine-text .mask + .mask > * { animation-delay: 0.07s; }
@@ -213,11 +220,11 @@
   .cine-text { grid-column: 6 / span 3; min-width: 0; }
   .cine .button { grid-column: 9 / span 2; }
   .cine-side { grid-column: 11 / -1; grid-template-columns: 1fr; }
-  .cine-side img + img { display: none; }
+  .cine-side button + button { display: none; }
 }
 @media (max-width: 900px) {
   .cine-side { grid-template-columns: 1fr 1fr; }
-  .cine-side img + img { display: block; }
+  .cine-side button + button { display: block; }
   .opening { display: block; min-height: 0; padding-top: calc(var(--bar) + 20px); }
   .opening-title h1 { font-size: clamp(5.2rem, 26vw, 11rem); }
   .opening-role { width: auto; max-width: 18em; }

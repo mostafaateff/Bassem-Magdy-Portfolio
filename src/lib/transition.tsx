@@ -2,11 +2,11 @@ import { createContext, useCallback, useContext, useLayoutEffect, useRef, type C
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { fullName } from '../data/profile';
 import { bySlug, render } from '../data/projects';
-import { endIntro, introPlays } from './intro';
+import { endIntro, holdPage, introPlays } from './intro';
 import { drawBuild, drawOpening } from './mark';
-import { ScrollTrigger, gsap, reducedMotion, scrollTo } from './motion';
+import { HIDDEN, ScrollTrigger, gsap, reducedMotion, scrollTo } from './motion';
 
-type Go = (to: string, image?: Element | null) => void;
+type Go = (to: string, image?: HTMLElement | null) => void;
 const GoContext = createContext<Go>(() => undefined);
 const titles: Record<string, string> = { '/projects': 'Projects', '/events': 'Events', '/booths': 'Booths' };
 
@@ -14,7 +14,7 @@ const titles: Record<string, string> = { '/projects': 'Projects', '/events': 'Ev
 export const inFlight = () => Boolean(document.querySelector('.flight'));
 
 /** The clicked render leaves its frame and grows until it is the opening of its own project page. */
-function takeOff(image: Element, slug: string) {
+function takeOff(image: HTMLElement, slug: string) {
   const project = bySlug(slug)!;
   const box = image.getBoundingClientRect();
   const frame = (image.closest('[data-frame]') ?? image).getBoundingClientRect();
@@ -30,8 +30,10 @@ function takeOff(image: Element, slug: string) {
   flight.className = 'flight';
   flight.innerHTML = '<i></i><div><img alt=""><img alt=""></div>';
   const [small, large] = flight.querySelectorAll('img');
-  small.src = render(project, 1, true);
-  large.src = render(project);
+  // The projects walk may be showing another view of the project
+  const view = Number(image.dataset.view) || 1;
+  small.src = render(project, view, true);
+  large.src = render(project, view);
   large.style.opacity = '0';
   void large.decode().then(() => gsap.to(large, { opacity: 1, duration: 0.25 }), () => undefined);
   flight.querySelectorAll('img').forEach((img) => (img.style.width = `${full}px`));
@@ -95,6 +97,8 @@ export function Curtain({ children }: { children: ReactNode }) {
       }, 'open+=0.5')
       .to(canvas.current, { opacity: 0, duration: 0.2, ease: 'none' }, 'open+=0.5')
       .to(through, { t: 1, duration: 0.95, ease: 'power3.inOut', onUpdate: paint }, 'open+=0.52')
+      // The page starts to move once the opening has passed the edges, never as scraps inside the logo
+      .add(endIntro, 'open+=1.2')
       .add(() => {
         veil.current!.width = 0;
         gsap.set(curtain.current, { yPercent: 100, clearProps: 'background' });
@@ -121,6 +125,7 @@ export function Curtain({ children }: { children: ReactNode }) {
     ScrollTrigger.update();
     busy.current = false;
     if (reducedMotion) return;
+    if (inFlight() || type === 'POP') endIntro();
     if (inFlight()) return land();
     // Back and forward buttons arrive without a curtain
     if (type === 'POP') return;
@@ -145,8 +150,7 @@ export function Curtain({ children }: { children: ReactNode }) {
         .to(state, { line: 1, duration: 0.75, ease: 'power2.inOut' })
         .to(state, { fill: 1, duration: 0.35, ease: 'none' }, 0.55)
         .to(state, { rise: 1, duration: 1.15, ease: 'power3.inOut' }, 0.75)
-        .fromTo(title.current, { yPercent: 110 }, { yPercent: 0, duration: 0.8, ease: 'expo.out' }, 1)
-        .add(endIntro, 2.65);
+        .fromTo(title.current, { yPercent: HIDDEN }, { yPercent: 0, duration: 0.8, ease: 'expo.out' }, 1);
       open(time, 2.05);
     }
     const remember = () => {
@@ -177,12 +181,13 @@ export function Curtain({ children }: { children: ReactNode }) {
         return;
       }
       title.current!.textContent = titles[path] ?? project?.name ?? fullName;
+      holdPage();
       gsap
         .timeline({ onComplete: leave })
         .fromTo(curtain.current, { yPercent: 100 }, { yPercent: 0, duration: 0.6, ease: 'expo.inOut' })
         // The plan of the logo goes up as a stand while the next page gets ready
         .fromTo(build.current, { line: 1, fill: 1, rise: 0 }, { rise: 1, duration: 0.85, ease: 'power3.out', onUpdate: draw }, 0.2)
-        .fromTo(title.current, { yPercent: 110 }, { yPercent: 0, duration: 0.5, ease: 'expo.out' }, 0.25);
+        .fromTo(title.current, { yPercent: HIDDEN }, { yPercent: 0, duration: 0.5, ease: 'expo.out' }, 0.25);
     },
     [navigate],
   );
@@ -214,7 +219,7 @@ export function GoLink({ to, from, onClick, ...rest }: GoLinkProps) {
     onClick?.(event);
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    go(to, from ? document.querySelector(from) : event.currentTarget.querySelector('img[data-hero]'));
+    go(to, from ? document.querySelector<HTMLElement>(from) : event.currentTarget.querySelector<HTMLElement>('img[data-hero]'));
   };
   return <Link to={to} onClick={handle} {...rest} />;
 }

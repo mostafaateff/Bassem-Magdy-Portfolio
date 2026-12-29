@@ -8,6 +8,9 @@ ScrollTrigger.config({ ignoreMobileResize: true });
 
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** How far a line starts below its mask. Letters stand taller than their line: at 112 the tips stayed in view */
+export const HIDDEN = 150;
+
 let lenis: Lenis | null = null;
 
 export function startSmoothScroll() {
@@ -60,7 +63,7 @@ export function useMotion(ref: RefObject<HTMLElement | null>, build: (root: HTML
 
 /** Text lines wrapped in <Lines> slide up from behind their own edge when they come into view. */
 export function revealLines(targets: gsap.DOMTarget, trigger: gsap.DOMTarget, start = 'top 82%') {
-  return gsap.from(targets, { yPercent: 112, duration: 1.3, ease: 'expo.out', stagger: 0.09, scrollTrigger: { trigger, start } });
+  return gsap.from(targets, { yPercent: HIDDEN, duration: 1.3, ease: 'expo.out', stagger: 0.09, scrollTrigger: { trigger, start } });
 }
 
 export { gsap, ScrollTrigger };

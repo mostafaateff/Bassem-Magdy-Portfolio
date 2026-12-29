@@ -5,7 +5,7 @@ import { TitleBlock } from '../components/TitleBlock';
 import { fullName, profile } from '../data/profile';
 import { openers, stand } from '../data/projects';
 import { afterIntro } from '../lib/intro';
-import { gsap, reducedMotion, useMotion } from '../lib/motion';
+import { HIDDEN, gsap, reducedMotion, useMotion } from '../lib/motion';
 import { GoLink } from '../lib/transition';
 
 /** The first sheet: the name, and one stand with its parts explained. */
@@ -20,8 +20,8 @@ export function Opening() {
   useMotion(section, () => {
     const time = gsap
       .timeline({ paused: true, defaults: { ease: 'expo.out' } })
-      .from('h1 .mask > *', { yPercent: 112, duration: 1.4, stagger: 0.1 }, 0.1)
-      .from('.opening-role > *', { yPercent: 112, duration: 1.1 }, 0.5)
+      .from('h1 .mask > *', { yPercent: HIDDEN, duration: 1.4, stagger: 0.1 }, 0.1)
+      .from('.opening-role > *', { yPercent: HIDDEN, duration: 1.1 }, 0.5)
       .from('.opening-foot', { autoAlpha: 0, duration: 0.8, ease: 'none' }, 1.1);
     return afterIntro(() => time.play());
   });
