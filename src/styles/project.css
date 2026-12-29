@@ -2,6 +2,7 @@
 .case-head > button { position: absolute; inset: 0; width: 100%; cursor: zoom-in; }
 .case-head img { width: 100%; height: 100%; object-fit: cover; }
 .case-head .cine { pointer-events: none; }
+.case-glow { display: none; }
 .case-head .cine h1 { grid-column: 1 / span 8; font-size: clamp(3.4rem, 8.4vw, 9.6rem); }
 .case-head .cine [data-long='true'] { font-size: clamp(3rem, 6.8vw, 7.8rem); }
 .case-head .cine-text { grid-column: 9 / -1; padding-bottom: 0.5vw; }
@@ -34,11 +35,13 @@
 .next:hover img { transform: scale(1.03); }
 
 @media (max-width: 900px) {
-  .case-head { height: 78svh; }
-  .case-head > button { inset: 0 0 22svh; }
-  .case-head::after { background: linear-gradient(rgb(6 36 45 / 0.6), transparent 18%), linear-gradient(transparent 50%, var(--ink) 78%); }
+  /* The whole render under the bar, in the light it throws around itself. takeOff lands here */
+  .case-head { height: auto; min-height: 0; padding: 68px 0 34px; overflow: hidden; isolation: isolate; }
+  .case-head > button { position: relative; inset: auto; display: block; aspect-ratio: 16 / 9; }
+  .case-head::after { display: none; }
+  .case-head .case-glow { position: absolute; z-index: -1; top: -20px; left: -15%; display: block; width: 130%; max-width: none; height: calc(56.25vw + 200px); filter: blur(36px); opacity: 0.5; mask-image: linear-gradient(#000 55%, transparent); }
   .case-head .cine h1, .case-head .cine-text, .next-text, .next-image { grid-column: 1 / -1; }
-  .case-head .cine { inset: auto var(--edge) 28px; row-gap: 14px; }
+  .case-head .cine { position: relative; inset: auto; margin: 26px var(--edge) 0; row-gap: 14px; }
   .case-brief { grid-template-columns: 1fr; gap: 32px; }
   .case-board { padding-top: 56px; }
   .case-board .drawing { width: 100%; }

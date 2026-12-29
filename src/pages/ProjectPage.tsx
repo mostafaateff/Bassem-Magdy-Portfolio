@@ -41,8 +41,10 @@ function Case({ project }: { project: Project }) {
   return (
     <main ref={page} className="case">
       <header className="case-head dark" data-tone="ink">
+        {/* Only on phones, where the render does not fill the screen */}
+        <img className="case-glow" src={render(project, 1, true)} alt="" loading="lazy" />
         <button onClick={() => setZoom(1)} aria-label="Enlarge the main render">
-          <img src={render(project)} alt="" />
+          <img className="case-shot" src={render(project)} alt="" />
           <i />
         </button>
         <div className="cine grid">

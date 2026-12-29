@@ -21,7 +21,10 @@ function takeOff(image: Element, slug: string) {
   const width = document.documentElement.clientWidth;
   const height = window.innerHeight;
   const cover = (w: number, h: number) => Math.max(w, (h * 16) / 9);
-  const full = cover(width, height);
+  // A project page shows the render whole on a phone, 68px from the top, and fills the screen elsewhere
+  const phone = window.matchMedia('(max-width: 900px)').matches;
+  const full = phone ? width : cover(width, height);
+  const rest = phone ? 68 + (width * 9) / 32 - height / 2 : 0;
 
   const flight = document.createElement('div');
   flight.className = 'flight';
@@ -48,7 +51,7 @@ function takeOff(image: Element, slug: string) {
         y: box.top + box.height / 2 - height / 2,
         scale: whole ? 1.05 : cover(box.width, box.height) / full,
       },
-      { x: 0, y: 0, scale: 1 },
+      { x: 0, y: rest, scale: 1 },
       0,
     );
   if (!whole) time.fromTo(flight.querySelector('div'), { clipPath: clip }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }, 0);
@@ -57,7 +60,7 @@ function takeOff(image: Element, slug: string) {
 
 function land() {
   const flight = document.querySelector('.flight');
-  const hero = document.querySelector<HTMLImageElement>('.case-head img');
+  const hero = document.querySelector<HTMLImageElement>('.case-shot');
   if (!flight) return;
   const leave = () => gsap.to(flight, { opacity: 0, duration: 0.35, ease: 'none', onComplete: () => flight.remove() });
   if (hero) hero.decode().then(leave, leave);

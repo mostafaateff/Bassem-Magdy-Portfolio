@@ -102,8 +102,6 @@
 .walk-bars button:hover span, .walk-bars button:focus-visible span { opacity: 1; }
 .walk-bars button:first-child span { left: 0; transform: none; }
 .walk-bars button:last-child span { left: auto; right: 0; transform: none; }
-/* A tap leaves the name open on a touch screen, on top of the button. The caption already says it */
-@media (hover: none) { .walk-bars span { display: none; } }
 @keyframes rise { from { transform: translateY(110%); } }
 @keyframes uncover { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 round 12px); } }
 
@@ -235,25 +233,43 @@
   .proof-doors { flex: none; height: 150px; }
   /* The pin follows the visible screen, so the bars stay on its lower edge when the address bar slides
      away. The canvas keeps the tallest size (100vh) and never has to be resized while scrolling */
-  .walk-pin { --screen: 100vh; --area: max(46vh, calc(var(--screen) - 288px)); height: var(--screen); }
+  .walk-pin {
+    --screen: 100vh;
+    --thumb: calc((100vw - 2 * var(--gutter) - 8px) * 9 / 32);
+    /* What the caption leaves, the height of a whole 16:9 render in it, and where that render starts */
+    --free: calc(var(--screen) - 246px - var(--thumb));
+    --shot: min(56.25vw, max(46vh, var(--free)));
+    --top: max(0px, min((68px + var(--free) - var(--shot)) / 2, var(--free) - var(--shot)));
+    height: var(--screen);
+  }
   @supports (height: 100dvh) { .walk-pin { --screen: 100dvh; } }
   .hall { bottom: auto; height: 100vh; }
-  /* The picture takes everything the caption leaves. HallView measures .hall-area */
-  .hall img, .hall-area { bottom: auto; height: var(--area); }
-  .walk-pin::after { background: linear-gradient(rgb(6 36 45 / 0.6), transparent 18%), linear-gradient(transparent calc(var(--area) - 110px), var(--ink) var(--area)); }
+  /* The render is always whole on a phone. HallView measures .hall-area and lights the space around it */
+  .hall img, .hall-area { inset: var(--top) 0 auto; height: var(--shot); }
+  .hall img { object-fit: contain; scale: 1; }
+  .walk-pin::after { display: none; }
   .cine { row-gap: 14px; }
   .cine h1, .cine h3, .cine-text, .cine .button, .cine-side { grid-column: 1 / -1; justify-self: start; }
-  .cine-side { order: -1; width: 62%; }
+  .cine-side { order: -1; width: 100%; }
+  .cine-side img { aspect-ratio: 16 / 9; }
+  .cine h3[data-long='true'] { font-size: min(2.7rem, 9vw); }
+  .walk-bars span { display: none; }
   .walk .cine { inset: auto var(--edge) calc(40px + env(safe-area-inset-bottom)); }
   .walk-bars { bottom: env(safe-area-inset-bottom); }
   .fan, .page .fan { flex-direction: column; height: auto; }
-  .fan-door, .fan-door[data-open='true'] { flex: none; height: 64vw; }
-  .fan-door::after, .fan-spine { display: none; }
-  .fan-door .fan-text, .fan-door .round { opacity: 1; transform: none; max-width: 64vw; }
+  /* The whole render, with its name on the card underneath */
+  .fan-door, .fan-door[data-open='true'] { flex: none; }
+  .fan-door::before, .fan-door::after, .fan-spine { display: none; }
+  .fan-door img { position: static; width: 100%; height: auto; transform: none; }
+  .fan-door .fan-text { position: static; width: auto; max-width: none; gap: 4px; padding: 16px 84px 18px 18px; opacity: 1; transform: none; }
+  .fan-name { font-size: 1.8rem; }
+  .fan-door .round { right: 16px; bottom: 18px; width: 48px; height: 48px; opacity: 1; }
   .print-text { flex-direction: column; }
   .chapter-text { position: static; grid-column: 1 / -1; }
   .chapter-views { grid-column: 1 / -1; margin-top: 26px; }
-  .wall-row, .wall-row[data-size='3'] { --h: 58vw; row-gap: 32px; }
+  .wall-row, .wall-row[data-size='3'] { row-gap: 32px; }
+  .print-frame { height: auto; aspect-ratio: 16 / 9; }
+  .print-frame img { top: 0; height: 100%; transform: none !important; }
   .print { grid-column: 1 / -1; }
   .career { padding: 24px 20px; }
   .beams { display: none; }
@@ -268,5 +284,11 @@
   .plot[data-built='true'] { grid-column: 1 / -1; grid-row: span 2; }
   .plan-hall:first-child .plot:nth-last-child(2) { grid-column: 1 / -1; }
   .service-image, .service-list { grid-column: 1 / -1; }
+  .service-image { aspect-ratio: 16 / 9; }
   .service-list { padding-left: 0; }
+}
+/* Very short screens: the render comes before the small views */
+@media (max-width: 900px) and (max-height: 560px) {
+  .walk-pin { --thumb: 0px; }
+  .walk .cine-side { display: none; }
 }

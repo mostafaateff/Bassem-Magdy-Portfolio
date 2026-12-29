@@ -53,11 +53,12 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
     }
     // Held here, because refs are already empty when the page is being left
     const [pin, part] = [el.parentElement!, area.current!];
-    const measure = () => ({ width: el.clientWidth, height: el.clientHeight, seen: pin.clientHeight, area: part.clientHeight });
+    const measure = () => ({ width: el.clientWidth, height: el.clientHeight, seen: pin.clientHeight, top: part.offsetTop, shot: part.clientHeight });
     let size = measure();
     let seen = size.seen;
-    let room = size.area;
-    let scale = Math.min(window.devicePixelRatio || 1, 1.5);
+    let [top, shot] = [size.top, size.shot];
+    // On a phone the whole render is small, so it is drawn with more of the screen's own pixels
+    let scale = Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 900px)').matches ? 2.25 : 1.5);
     let frame = 0;
     let last = 0;
     let slow = 0;
@@ -125,8 +126,9 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
       // The address bar comes and goes: the picture glides to its new place
       const glide = 1 - Math.exp(-step / 0.12);
       seen += (size.seen - seen) * glide;
-      room += (size.area - room) * glide;
-      if (phone.matches) openPhone(s, through, size.width, size.height, seen, room);
+      top += (size.top - top) * glide;
+      shot += (size.shot - shot) * glide;
+      if (phone.matches) openPhone(s, through, size.width, size.height, seen, top, shot);
       else openSheet(s, through, size.width, size.height);
       s.za = camera(s.a, ageA);
       s.zb = camera(s.b, ageB);
@@ -204,6 +206,7 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
 function openSheet(s: SceneState, through: number, w: number, h: number) {
   s.picY = 0.5;
   s.picH = 1;
+  s.whole = 0;
   if (through >= 1) {
     s.cut = 0;
     s.view = 1;
@@ -231,22 +234,24 @@ const smooth = (t: number) => {
 
 /**
  * The same walk on a phone, in two moves. The logo stands in the middle of the screen and grows
- * until the stand fills all of it. Then the picture draws up and makes room for the caption.
- * `seen` is the part of the canvas above the browser's own bar, `area` the part the picture keeps.
+ * until the stand fills all of it. Then the picture draws back until all of it is in view, uncropped.
+ * `seen` is the part of the canvas above the browser's own bar, `top` and `shot` the place of the whole picture.
  */
-function openPhone(s: SceneState, through: number, w: number, h: number, seen: number, area: number) {
+function openPhone(s: SceneState, through: number, w: number, h: number, seen: number, top: number, shot: number) {
   const middle = seen / 2;
   // Tall enough to reach the end of the canvas from the middle of what is seen
-  const full = 2 * (h - middle);
-  const place = (top: number, height: number) => {
+  const full = Math.max(2 * (h - middle), (w * 9) / 16);
+  const place = (y: number, height: number) => {
     s.picH = height / h;
-    s.picY = (top + height / 2) / h;
+    s.picY = (y + height / 2) / h;
   };
-  const settled = smooth((through - 0.76) / 0.24);
+  const settled = smooth((through - 0.7) / 0.22);
+  const begin = middle - full / 2;
   s.view = 1;
   s.cut = 0;
-  place((middle - full / 2) * (1 - settled), full + (area - full) * settled);
-  const p = through / 0.74;
+  s.whole = 1;
+  place(begin + (top - begin) * settled, full + (shot - full) * settled);
+  const p = through / 0.7;
   if (p >= 1) return;
 
   const first = Math.min((seen * 0.42) / 116, (w * 0.64) / 92);

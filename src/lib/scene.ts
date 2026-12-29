@@ -31,6 +31,8 @@ export interface SceneState {
   /** Where the picture sits in the canvas: its middle and its height, both as a share of the canvas height */
   picY: number;
   picH: number;
+  /** 1 keeps every edge of the picture in view, 0 lets it fill its place and lose its sides */
+  whole: number;
 }
 
 /** Size of the picture while it is held inside the logo */
@@ -45,7 +47,7 @@ precision highp float;
 in vec2 v; out vec4 o;
 uniform sampler2D ia, ib;
 uniform vec2 res, drift;
-uniform float t, za, zb, way, cut, view, dpr;
+uniform float t, za, zb, way, cut, view, dpr, whole;
 uniform vec2 aim, hold, pic;
 const float HELD = ${HELD.toFixed(2)};
 const vec3 LUMA = vec3(.3, .59, .11);
@@ -65,6 +67,7 @@ float logo(vec2 p) {
 vec2 frame(float z) {
   float ratio = res.x / (res.y * pic.y) / (16. / 9.);
   vec2 uv = vec2(v.x - .5, (1. - v.y - pic.x) / pic.y);
+  if (whole > 0.) return .5 + uv * vec2(ratio, 1.);
   uv *= ratio > 1. ? vec2(1., 1. / ratio) : vec2(ratio, 1.);
   // While the sheet is closed the whole picture is held inside the logo, and grows with it
   if (cut > 0.) {
@@ -87,20 +90,29 @@ vec3 lit(sampler2D img, vec2 uv, float level) {
   return kept + air * air * off * smoothstep(0., .4, level) * .5;
 }
 
+// The render, and around it the light it throws on the hall: itself, mirrored and out of focus
+vec3 show(sampler2D img, vec2 uv, float level) {
+  vec2 past = max(abs(uv - .5) - .5, 0.);
+  if (whole <= 0. || past.x + past.y <= 0.) return lit(img, uv, level);
+  vec2 m = 1. - abs(1. - mod(uv, 2.));
+  vec3 soft = vec3(0.);
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * .7854;
+    soft += textureLod(img, m + vec2(cos(a) * .045, sin(a) * .08), 5.).rgb;
+  }
+  float near = exp(-3.2 * (past.y + past.x * 1.78));
+  return mix(vec3(.0235, .1412, .1765), soft / 8., near * .62) * level;
+}
+
 void main() {
   float side = way > 0. ? v.x : 1. - v.x;
   // The change crosses the hall instead of happening everywhere at once
   float local = clamp(t * 1.35 - side * .35, 0., 1.);
   vec3 color = vec3(0.);
-  if (local < 1.) color += lit(ia, frame(za), 1. - smoothstep(0., .56, local));
-  if (local > 0.) color += lit(ib, frame(zb), smoothstep(.4, 1., local));
+  if (local < 1.) color += show(ia, frame(za), 1. - smoothstep(0., .56, local));
+  if (local > 0.) color += show(ib, frame(zb), smoothstep(.4, 1., local));
   // Settles on ink, not on black
   color = max(color, vec3(.024, .141, .176) * .55 * sin(min(local, 1.) * 3.1416));
-  // On a phone the picture ends above the caption and fades into the ground
-  if (pic.y < 1.) {
-    float foot = pic.x + pic.y * .5;
-    color = mix(color, vec3(.0235, .1412, .1765), smoothstep(foot - .1, foot - .005, 1. - v.y) * step(cut, 0.));
-  }
   if (cut > 0.) {
     vec2 px = vec2(v.x, 1. - v.y) * res;
     vec2 p = (px - aim) / cut + vec2(59., 89.);
@@ -114,7 +126,7 @@ void main() {
 }`;
 
 export class Scene {
-  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0, cut: 0, cutX: 0, cutY: 0, holdX: 0, holdY: 0, view: 1, picY: 0.5, picH: 1 };
+  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0, cut: 0, cutX: 0, cutY: 0, holdX: 0, holdY: 0, view: 1, picY: 0.5, picH: 1, whole: 0 };
   private gl: WebGL2RenderingContext;
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private textures = new Map<number, WebGLTexture>();
@@ -141,7 +153,7 @@ export class Scene {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way', 'cut', 'view', 'aim', 'hold', 'dpr', 'pic']) this.uniforms[name] = gl.getUniformLocation(program, name);
+    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way', 'cut', 'view', 'aim', 'hold', 'dpr', 'pic', 'whole']) this.uniforms[name] = gl.getUniformLocation(program, name);
     ['ia', 'ib'].forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
   }
 
@@ -214,6 +226,7 @@ export class Scene {
     gl.uniform1f(u.cut, s.cut * ratio);
     gl.uniform1f(u.view, s.view);
     gl.uniform1f(u.dpr, ratio);
+    gl.uniform1f(u.whole, s.whole);
     gl.uniform2f(u.pic, s.picY, s.picH);
     gl.uniform2f(u.aim, s.cutX * ratio, s.cutY * ratio);
     gl.uniform2f(u.hold, s.holdX * ratio, s.holdY * ratio);
