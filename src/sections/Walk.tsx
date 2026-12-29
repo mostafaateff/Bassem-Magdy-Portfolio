@@ -40,7 +40,8 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
         const through = Math.min(1, Math.max(0, 1 - (top - window.scrollY) / (screens * window.innerHeight)));
         gateAt.current = through;
         el.dataset.gate = through > 0.9 ? 'open' : 'shut';
-        motto.current!.style.opacity = String(Math.max(0, 1 - through * 6));
+        // Switched once, not redrawn on every scroll step: large screens left traces of the text
+        motto.current!.dataset.shown = String(through < 0.04);
       }
       // A little past the halfway point, so resting on it never flickers between two projects
       setTarget((now) => (Math.abs(p - now) > 0.55 ? Math.round(p) : now));
@@ -115,7 +116,7 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
           ))}
         </div>
         {screens > 0 && (
-          <p ref={motto} className="gate" aria-hidden="true">
+          <p ref={motto} className="gate" data-shown="true" aria-hidden="true">
             From a plan on paper to a place you can walk into.
           </p>
         )}
