@@ -71,6 +71,17 @@ export const ChatIcon = () => (
     <path d="M9.7 8.3H8.9c-.4 0-.8.4-.8.9a6 6 0 0 0 5.9 6c.5 0 .9-.4.9-.8v-1l-1.7-.7-.7.9a4.6 4.6 0 0 1-2.2-2.2l.9-.7z" />
   </Icon>
 );
+export const PersonIcon = () => (
+  <Icon>
+    <circle cx="12" cy="8.5" r="3.6" />
+    <path d="M5 19.5c.6-3.6 3.4-5.6 7-5.6s6.4 2 7 5.6" />
+  </Icon>
+);
+export const CaseIcon = () => (
+  <Icon>
+    <path d="M4 9.5A1.5 1.5 0 0 1 5.5 8h13A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8M4 13h16M12 12v2" />
+  </Icon>
+);
 export const BrushIcon = () => (
   <Icon>
     <path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7zM4.8 7.9 12 12l7.2-4.1M12 12v8.3" />

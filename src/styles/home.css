@@ -66,7 +66,6 @@
 .walk[data-gate='shut'] :is(.cine, .walk-bars) { opacity: 0; visibility: hidden; }
 .walk .walk-bars, .walk-pin::after { transition: opacity 0.6s; }
 .walk[data-gate='shut'] .walk-pin::after { opacity: 0; }
-/* On a phone the picture ends above the caption: the rest of the screen is the same sheet */
 .walk-pin { transition: background-color 0.6s; }
 .walk[data-gate='shut'] .walk-pin { background: var(--paper); }
 /* Until the first picture is ready the sheet is simply closed */
@@ -78,6 +77,7 @@
 .hall img { object-fit: cover; scale: 1.015; animation: lights 1.2s ease-out; }
 .hall canvas { opacity: 0; }
 .hall[data-live='true'] canvas { opacity: 1; }
+.hall-area { position: absolute; inset: 0; pointer-events: none; }
 .walk-pin::after, .case-head::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(6 36 45 / 0.6), transparent 18%), linear-gradient(transparent 56%, rgb(6 36 45 / 0.78) 82%, rgb(6 36 45 / 0.95)); pointer-events: none; }
 .cine { position: absolute; z-index: 1; transition: opacity 0.35s; inset: auto var(--edge) clamp(58px, 8vh, 84px); align-items: end; }
 .cine h1, .cine h3 { grid-column: 1 / span 5; font-size: clamp(3rem, 6.6vw, 7.6rem); line-height: 0.88; letter-spacing: -0.03em; }
@@ -231,7 +231,9 @@
   .proof-tools ul { grid-template-columns: 1fr; gap: 8px; }
   .proof-years .proof-number { font-size: 11rem; margin-top: 18px; }
   .proof-doors { flex: none; height: 150px; }
-  .hall { inset: 0 0 42vh; }
+  /* The canvas fills the screen, so the stand can fill it too on the way in. The picture then keeps
+     the top 58%: the same share as AREA in HallView */
+  .hall img, .hall-area { bottom: auto; height: 58%; }
   .walk-pin::after { background: linear-gradient(rgb(6 36 45 / 0.6), transparent 18%), linear-gradient(transparent 40%, var(--ink) 58%); }
   .cine { row-gap: 14px; }
   .cine h1, .cine h3, .cine-text, .cine .button, .cine-side { grid-column: 1 / -1; justify-self: start; }

@@ -66,6 +66,7 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
     const s = scene.state;
     s.a = s.b = wanted.current;
     const pointer = { x: 0, y: 0 };
+    const phone = window.matchMedia('(max-width: 900px)');
 
     const camera = (index: number, age: number) => 0.5 * (1 - Math.exp(-age / 7)) + 0.5 * Math.min(1, Math.max(0, at.current - index + 0.5));
 
@@ -115,7 +116,8 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
       const goal = gate?.current ?? 1;
       through = Math.abs(goal - through) > 0.7 ? goal : through + (goal - through) * (1 - Math.exp(-step / 0.14));
       if (Math.abs(goal - through) < 0.0004) through = goal;
-      openSheet(s, through, size.width, size.height);
+      if (phone.matches) openPhone(s, through, size.width, size.height);
+      else openSheet(s, through, size.width, size.height);
       s.za = camera(s.a, ageA);
       s.zb = camera(s.b, ageB);
       scene.draw();
@@ -179,6 +181,8 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
     <div ref={box} className="hall" data-live={live} data-plain={plain} role="img" aria-label={projects[target].name}>
       {!live && <img key={still.slug} src={render(still)} alt="" loading="lazy" />}
       <canvas ref={canvas} />
+      {/* The part of the screen the picture covers: a project page opens from here */}
+      <i className="hall-area" />
     </div>
   );
 }
@@ -188,6 +192,8 @@ export function HallView({ projects, target, at, gate, onLeave, onArrive }: Prop
  * its lower plot at an even pace, so it feels like walking forward and not like a zoom.
  */
 function openSheet(s: SceneState, through: number, w: number, h: number) {
+  s.picY = 0.5;
+  s.picH = 1;
   if (through >= 1) {
     s.cut = 0;
     s.view = 1;
@@ -206,4 +212,42 @@ function openSheet(s: SceneState, through: number, w: number, h: number) {
   // The picture reaches full size before the logo leaves the screen
   const grown = Math.min(1, t / 0.55);
   s.view = HELD + (1 - HELD) * grown * grown * (3 - 2 * grown);
+}
+
+/** Share of a phone screen the picture keeps once the caption is under it. Same as .hall-area */
+const AREA = 0.58;
+const smooth = (t: number) => {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+};
+
+/**
+ * The same walk on a phone, in two moves. The logo stands in the middle of the screen and grows
+ * until the stand fills all of it. Then the picture draws up and makes room for the caption.
+ */
+function openPhone(s: SceneState, through: number, w: number, h: number) {
+  const settled = smooth((through - 0.76) / 0.24);
+  s.view = 1;
+  s.cut = 0;
+  s.picH = 1 - (1 - AREA) * settled;
+  s.picY = s.picH / 2;
+  const p = through / 0.74;
+  if (p >= 1) return;
+
+  const first = Math.min((h * 0.42) / 116, (w * 0.64) / 92);
+  s.holdX = w / 2;
+  s.holdY = h / 2;
+  s.cutX = s.holdX + 13 * first;
+  s.cutY = s.holdY + 31 * first;
+  const last = Math.max(s.cutX / 23, (w - s.cutX) / 21, s.cutY / 21, (h - s.cutY) / 21) * 1.12;
+  // Slow start, then an even pace
+  const t = 0.4 * p + 0.6 * smooth(p);
+  s.cut = first * (last / first) ** t;
+  // The picture starts a little larger than the logo, so the whole stand is seen through it, and
+  // is as tall as the screen by the time the top of the logo leaves
+  const start = Math.min(1, (116 * first * 1.2) / h);
+  const edge = Math.log((h / 2 + 31 * first) / 89 / first) / Math.log(last / first);
+  const needed = Math.min(1, ((89 * s.cut - 31 * first) * 2.04) / h);
+  s.picH = Math.max(needed, start + (1 - start) * smooth(t / edge));
+  s.picY = 0.5;
 }

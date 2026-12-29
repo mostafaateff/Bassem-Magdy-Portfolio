@@ -126,7 +126,10 @@ export function drawOpening(canvas: HTMLCanvasElement, logo: DOMRect, t: number)
   }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.globalCompositeOperation = 'copy';
-  const light = ctx.createRadialGradient(w / 2, h * 0.4, 0, w / 2, h * 0.4, w * 0.45);
+  // The same light as .curtain in the stylesheet: on a phone it sits exactly behind the logo
+  const phone = w <= 900;
+  const [middle, reach] = phone ? [h / 2, w * 0.72] : [h * 0.4, w * 0.45];
+  const light = ctx.createRadialGradient(w / 2, middle, 0, w / 2, middle, reach);
   light.addColorStop(0, '#0b4352');
   light.addColorStop(1, '#06242d');
   ctx.fillStyle = light;

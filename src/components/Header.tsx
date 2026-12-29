@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import type * as React from 'react';
 import { useLocation } from 'react-router-dom';
 import { mailHref, mailTarget, profile, whatsappHref } from '../data/profile';
 import { booths, bySlug, events, projects, render, type Project } from '../data/projects';
 import { GoLink } from '../lib/transition';
+import { BrushIcon, CalendarIcon, CaseIcon, ChatIcon, FrameIcon, MailIcon, PersonIcon, StandIcon } from './Icons';
 import { Mark } from './Logo';
 
 export const pages = [
@@ -13,6 +15,16 @@ export const pages = [
   { to: '/#about', id: 'about', label: 'About' },
   { to: '/#experience', id: 'experience', label: 'Experience' },
 ];
+
+/** Icons of the phone menu */
+const icons: Record<string, () => React.JSX.Element> = {
+  projects: FrameIcon,
+  events: CalendarIcon,
+  booths: StandIcon,
+  services: BrushIcon,
+  about: PersonIcon,
+  experience: CaseIcon,
+};
 
 /** The page a route belongs to, so its link stays marked. */
 function home(pathname: string) {
@@ -147,13 +159,20 @@ export function Header() {
       </div>
       <div className="bar-fold" id="bar-panel" inert={!open}>
         <div>
-          <div className="bar-panel">
+          {/* The phone menu scrolls by itself, so the smooth page scroll keeps out of it */}
+          <div className="bar-panel" data-lenis-prevent={window.matchMedia('(max-width: 900px)').matches || undefined}>
             <nav aria-label="Sections" className="bar-pages">
-              {pages.map((p) => (
-                <GoLink key={p.id} to={p.to} onClick={close}>
-                  {p.label}
-                </GoLink>
-              ))}
+              {pages.map((p, i) => {
+                const PageIcon = icons[p.id];
+                return (
+                  <GoLink key={p.id} to={p.to} onClick={close} aria-current={active === p.id ? 'true' : undefined} style={{ '--i': i } as React.CSSProperties}>
+                    <span>{p.label}</span>
+                    <i aria-hidden="true">
+                      <PageIcon />
+                    </i>
+                  </GoLink>
+                );
+              })}
             </nav>
             <nav aria-label="Projects" className="bar-projects">
               {[
@@ -161,7 +180,9 @@ export function Header() {
                 { label: 'Booths', list: booths },
               ].map((group) => (
                 <div key={group.label}>
-                  <p>{group.label}</p>
+                  <p>
+                    {group.label} <b>{group.list.length}</b>
+                  </p>
                   <div>
                     {group.list.map((p) => (
                       <GoLink key={p.slug} to={`/work/${p.slug}`} from=".bar-preview img" onClick={close} onPointerEnter={() => setPreview(p)} onFocus={() => setPreview(p)} data-on={p === preview}>
@@ -177,9 +198,23 @@ export function Header() {
               <p>{preview.kind}</p>
             </div>
             <div className="bar-reach">
-              <a href={mailHref} target={mailTarget} rel="noreferrer">{profile.email}</a>
+              <a href={mailHref} target={mailTarget} rel="noreferrer">
+                <i aria-hidden="true">
+                  <MailIcon />
+                </i>
+                <span>
+                  <small>Email</small>
+                  {profile.email}
+                </span>
+              </a>
               <a href={whatsappHref} target="_blank" rel="noreferrer">
-                WhatsApp {profile.phone}
+                <i aria-hidden="true">
+                  <ChatIcon />
+                </i>
+                <span>
+                  <small>WhatsApp</small>
+                  {profile.phone}
+                </span>
               </a>
             </div>
           </div>

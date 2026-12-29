@@ -28,6 +28,9 @@ export interface SceneState {
   holdY: number;
   /** Size of the image behind the sheet, 1 fills the screen */
   view: number;
+  /** Where the picture sits in the canvas: its middle and its height, both as a share of the canvas height */
+  picY: number;
+  picH: number;
 }
 
 /** Size of the picture while it is held inside the logo */
@@ -43,7 +46,7 @@ in vec2 v; out vec4 o;
 uniform sampler2D ia, ib;
 uniform vec2 res, drift;
 uniform float t, za, zb, way, cut, view, dpr;
-uniform vec2 aim, hold;
+uniform vec2 aim, hold, pic;
 const float HELD = ${HELD.toFixed(2)};
 const vec3 LUMA = vec3(.3, .59, .11);
 
@@ -60,8 +63,8 @@ float logo(vec2 p) {
 }
 
 vec2 frame(float z) {
-  float ratio = res.x / res.y / (16. / 9.);
-  vec2 uv = vec2(v.x, 1. - v.y) - .5;
+  float ratio = res.x / (res.y * pic.y) / (16. / 9.);
+  vec2 uv = vec2(v.x - .5, (1. - v.y - pic.x) / pic.y);
   uv *= ratio > 1. ? vec2(1., 1. / ratio) : vec2(ratio, 1.);
   // While the sheet is closed the whole picture is held inside the logo, and grows with it
   if (cut > 0.) {
@@ -93,6 +96,11 @@ void main() {
   if (local > 0.) color += lit(ib, frame(zb), smoothstep(.4, 1., local));
   // Settles on ink, not on black
   color = max(color, vec3(.024, .141, .176) * .55 * sin(min(local, 1.) * 3.1416));
+  // On a phone the picture ends above the caption and fades into the ground
+  if (pic.y < 1.) {
+    float foot = pic.x + pic.y * .5;
+    color = mix(color, vec3(.0235, .1412, .1765), smoothstep(foot - .1, foot - .005, 1. - v.y) * step(cut, 0.));
+  }
   if (cut > 0.) {
     vec2 px = vec2(v.x, 1. - v.y) * res;
     vec2 p = (px - aim) / cut + vec2(59., 89.);
@@ -106,7 +114,7 @@ void main() {
 }`;
 
 export class Scene {
-  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0, cut: 0, cutX: 0, cutY: 0, holdX: 0, holdY: 0, view: 1 };
+  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0, cut: 0, cutX: 0, cutY: 0, holdX: 0, holdY: 0, view: 1, picY: 0.5, picH: 1 };
   private gl: WebGL2RenderingContext;
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private textures = new Map<number, WebGLTexture>();
@@ -133,7 +141,7 @@ export class Scene {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way', 'cut', 'view', 'aim', 'hold', 'dpr']) this.uniforms[name] = gl.getUniformLocation(program, name);
+    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way', 'cut', 'view', 'aim', 'hold', 'dpr', 'pic']) this.uniforms[name] = gl.getUniformLocation(program, name);
     ['ia', 'ib'].forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
   }
 
@@ -206,6 +214,7 @@ export class Scene {
     gl.uniform1f(u.cut, s.cut * ratio);
     gl.uniform1f(u.view, s.view);
     gl.uniform1f(u.dpr, ratio);
+    gl.uniform2f(u.pic, s.picY, s.picH);
     gl.uniform2f(u.aim, s.cutX * ratio, s.cutY * ratio);
     gl.uniform2f(u.hold, s.holdX * ratio, s.holdY * ratio);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -55,7 +55,7 @@ export function Footer() {
               {profile.email}
             </a>
             <div className="contact-keys">
-              <button className="button" onClick={copy}>
+              <button className="button" onClick={copy} data-told={copied !== null} data-done={copied === 'yes'}>
                 <ButtonFace icon={copied === 'yes' ? <DoneIcon /> : <CopyIcon />}>
                   <span aria-live="polite">{copied === 'yes' ? 'Copied' : copied === 'failed' ? 'Select it to copy' : 'Copy'}</span>
                 </ButtonFace>

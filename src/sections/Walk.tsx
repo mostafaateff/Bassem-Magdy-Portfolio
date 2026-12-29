@@ -20,7 +20,7 @@ const GATE = 1.7;
 /** One full screen, one project at a time. Scrolling chooses the project; the lights do the rest. */
 export function Walk({ projects, title, main = false, gate = false }: Props) {
   const section = useRef<HTMLElement>(null);
-  const range = useRef({ top: 0, length: 1 });
+  const range = useRef({ top: 0, length: 1, gate: 1 });
   const at = useRef(0);
   const gateAt = useRef(gate ? 0 : 1);
   const motto = useRef<HTMLParagraphElement>(null);
@@ -33,23 +33,28 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
   useEffect(() => {
     const el = section.current!;
     const read = () => {
-      const { top, length } = range.current;
+      const { top, length, gate: distance } = range.current;
       const p = Math.min(1, Math.max(0, (window.scrollY - top) / length)) * (count - 1);
       at.current = p;
       if (screens) {
-        const through = Math.min(1, Math.max(0, 1 - (top - window.scrollY) / (screens * window.innerHeight)));
+        const through = Math.min(1, Math.max(0, 1 - (top - window.scrollY) / distance));
         gateAt.current = through;
         el.dataset.gate = through > 0.9 ? 'open' : 'shut';
         // Switched once, not redrawn on every scroll step: large screens left traces of the text
-        motto.current!.dataset.shown = String(through < 0.04);
+        // Gone for a moment while the page is being left
+        if (motto.current) motto.current.dataset.shown = String(through < 0.04);
       }
       // A little past the halfway point, so resting on it never flickers between two projects
       setTarget((now) => (Math.abs(p - now) > 0.55 ? Math.round(p) : now));
     };
     const measure = () => {
+      // One screen as the stylesheet counts it. innerHeight changes on a phone when the address bar
+      // slides away, which would make the picture jump in the middle of a scroll
+      const screen = el.offsetHeight / ((count - 1) * 0.8 + 1 + screens);
       range.current = {
-        top: el.getBoundingClientRect().top + window.scrollY + screens * window.innerHeight,
-        length: Math.max(1, el.offsetHeight - (1 + screens) * window.innerHeight),
+        top: el.getBoundingClientRect().top + window.scrollY + screens * screen,
+        length: Math.max(1, (count - 1) * 0.8 * screen),
+        gate: Math.max(1, screens * screen),
       };
       read();
     };
@@ -100,7 +105,7 @@ export function Walk({ projects, title, main = false, gate = false }: Props) {
               <p>{project.line}</p>
             </div>
           </div>
-          <GoLink to={`/work/${project.slug}`} from=".walk .hall" className="button">
+          <GoLink to={`/work/${project.slug}`} from=".walk .hall-area" className="button">
             <ButtonFace>View project</ButtonFace>
           </GoLink>
           <div className="cine-side" aria-hidden="true">
