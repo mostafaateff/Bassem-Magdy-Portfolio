@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { render, type Project } from '../data/projects';
+import { reducedMotion } from '../lib/motion';
+import { Scene } from '../lib/scene';
+
+/** Seconds the lights take to move from one project to the next */
+const CHANGE = 1.5;
+
+interface Props {
+  projects: Project[];
+  /** Project that should be on screen */
+  target: number;
+  /** Position in the list as the reader scrolls, e.g. 2.4. Read every frame, so it is not state */
+  at: RefObject<number>;
+  /** The lights have started to go down */
+  onLeave: () => void;
+  /** The lights of this project are coming up */
+  onArrive: (index: number) => void;
+}
+
+/**
+ * Full-screen renders that hand over to each other by light. The change runs on its own clock, so
+ * it always finishes cleanly wherever the reader stops scrolling.
+ */
+export function HallView({ projects, target, at, onLeave, onArrive }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const calls = useRef({ onLeave, onArrive });
+  calls.current = { onLeave, onArrive };
+  const wanted = useRef(target);
+  wanted.current = target;
+  const prepare = useRef<(index: number) => void>(() => undefined);
+  const [live, setLive] = useState(false);
+  const [plain, setPlain] = useState(reducedMotion);
+
+  useEffect(() => {
+    if (plain) calls.current.onArrive(target);
+    else prepare.current(target);
+  }, [target, plain]);
+
+  useEffect(() => {
+    if (plain) return;
+    const el = box.current!;
+    let scene: Scene;
+    try {
+      scene = new Scene(canvas.current!, projects.map((p) => render(p)));
+    } catch {
+      setPlain(true);
+      return;
+    }
+    let size = { width: el.clientWidth, height: el.clientHeight };
+    let scale = Math.min(window.devicePixelRatio || 1, 1.5);
+    let frame = 0;
+    let last = 0;
+    let slow = 0;
+    let shown = false;
+    let settled = 0;
+    let arrived = true;
+    // Seconds each of the two images has been on screen
+    let ageA = 0;
+    let ageB = 0;
+    let time = 0;
+    const s = scene.state;
+    s.a = s.b = wanted.current;
+    const pointer = { x: 0, y: 0 };
+
+    const camera = (index: number, age: number) => 0.5 * (1 - Math.exp(-age / 7)) + 0.5 * Math.min(1, Math.max(0, at.current - index + 0.5));
+
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const gap = last ? now - last : 16;
+      last = now;
+      const step = Math.min(gap, 60) / 1000;
+      // Screens that cannot keep up get fewer pixels, but never so few that the render looks soft.
+      // The first seconds are skipped: images are still being decoded then
+      if (!settled && shown) settled = now + 2500;
+      slow = settled && now > settled && gap > 24 && gap < 1000 ? slow + 1 : Math.max(0, slow - 0.5);
+      if (slow > 12 && scale > 0.8) {
+        scale = Math.max(0.8, scale * 0.8);
+        slow = 0;
+      }
+      scene.resize(size.width * scale, size.height * scale);
+
+      if (s.a === s.b && wanted.current !== s.a && scene.has(wanted.current)) {
+        s.b = wanted.current;
+        s.way = s.b > s.a ? 1 : -1;
+        time = ageB = 0;
+        arrived = false;
+        calls.current.onLeave();
+      }
+      if (s.a !== s.b) {
+        // Hurry when the reader is already past the project being lit
+        time += step * (wanted.current === s.b ? 1 : 1.7);
+        const t = Math.min(1, time / CHANGE);
+        s.mix = t * t * (3 - 2 * t);
+        if (!arrived && t > 0.46) {
+          arrived = true;
+          calls.current.onArrive(s.b);
+        }
+        if (t === 1) {
+          s.a = s.b;
+          s.mix = 0;
+          ageA = ageB;
+        }
+      }
+      ageA += step;
+      ageB += step;
+      const ease = 1 - Math.exp(-step / 0.35);
+      s.x += (pointer.x - s.x) * ease;
+      s.y += (pointer.y - s.y) * ease;
+      s.za = camera(s.a, ageA);
+      s.zb = camera(s.b, ageB);
+      scene.draw();
+      if (!shown && scene.has(s.a)) {
+        shown = true;
+        setLive(true);
+      }
+    };
+
+    // The project asked for comes first, then its neighbours, one at a time
+    prepare.current = async (index) => {
+      for (const i of [index, index + 1, index - 1, index + 2]) {
+        if (i < 0 || i >= projects.length) continue;
+        if (Math.abs(wanted.current - index) > 1) return;
+        await scene.load(i).catch(() => undefined);
+      }
+      const now = wanted.current;
+      scene.keep([s.a, s.b, now - 2, now - 1, now, now + 1, now + 2]);
+    };
+
+    const resize = new ResizeObserver(() => {
+      size = { width: el.clientWidth, height: el.clientHeight };
+    });
+    resize.observe(el);
+    const visible = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (entry.isIntersecting) frame = requestAnimationFrame(tick);
+    });
+    visible.observe(el);
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        prepare.current(wanted.current);
+      },
+      { rootMargin: '200% 0px' },
+    );
+    near.observe(el);
+
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    window.addEventListener('pointermove', move, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      visible.disconnect();
+      near.disconnect();
+      prepare.current = () => undefined;
+      window.removeEventListener('pointermove', move);
+      scene.dispose();
+    };
+  }, [projects, plain, at]);
+
+  const still = projects[plain ? target : 0];
+  return (
+    <div ref={box} className="hall" data-live={live} role="img" aria-label={projects[target].name}>
+      {!live && <img key={still.slug} src={render(still)} alt="" loading="lazy" />}
+      <canvas ref={canvas} />
+    </div>
+  );
+}

@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ButtonFace } from '../components/Controls';
+import { HallView } from '../components/HallView';
+import { render, type Project } from '../data/projects';
+import { scrollTo } from '../lib/motion';
+import { GoLink } from '../lib/transition';
+
+interface Props {
+  projects: Project[];
+  title: string;
+  /** The page's own heading when the walk is the whole page */
+  main?: boolean;
+}
+
+/** One full screen, one project at a time. Scrolling chooses the project; the lights do the rest. */
+export function Walk({ projects, title, main = false }: Props) {
+  const section = useRef<HTMLElement>(null);
+  const range = useRef({ top: 0, length: 1 });
+  const at = useRef(0);
+  const [target, setTarget] = useState(0);
+  const [current, setCurrent] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const count = projects.length;
+
+  useEffect(() => {
+    const el = section.current!;
+    const read = () => {
+      const { top, length } = range.current;
+      const p = Math.min(1, Math.max(0, (window.scrollY - top) / length)) * (count - 1);
+      at.current = p;
+      // A little past the halfway point, so resting on it never flickers between two projects
+      setTarget((now) => (Math.abs(p - now) > 0.55 ? Math.round(p) : now));
+    };
+    const measure = () => {
+      range.current = {
+        top: el.getBoundingClientRect().top + window.scrollY,
+        length: Math.max(1, el.offsetHeight - window.innerHeight),
+      };
+      read();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener('scroll', read, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', read);
+    };
+  }, [count]);
+
+  const onLeave = useCallback(() => setLeaving(true), []);
+  const onArrive = useCallback((index: number) => {
+    setCurrent(index);
+    setLeaving(false);
+  }, []);
+
+  // Jumps in one step: the lights cover the distance, not the scroll
+  const go = (i: number) => {
+    const { top, length } = range.current;
+    scrollTo(top + (length * i) / (count - 1), true);
+  };
+
+  const Title = main ? 'h1' : 'h2';
+  const project = projects[current];
+  return (
+    <section ref={section} className="walk dark" id="projects" data-tone="ink" style={{ '--count': count } as React.CSSProperties}>
+      <Title className="sr-only">{title}</Title>
+      <div className="walk-pin">
+        <HallView projects={projects} target={target} at={at} onLeave={onLeave} onArrive={onArrive} />
+        <div className="cine grid" key={project.slug} data-leaving={leaving}>
+          <h3 className="mask" data-long={project.name.length > 15}>
+            <span>{project.name}</span>
+          </h3>
+          <div className="cine-text">
+            <div className="mask">
+              <p>{project.kind}</p>
+            </div>
+            <div className="mask">
+              <p>{project.line}</p>
+            </div>
+          </div>
+          <GoLink to={`/work/${project.slug}`} from=".walk .hall" className="button">
+            <ButtonFace>View project</ButtonFace>
+          </GoLink>
+          <div className="cine-side" aria-hidden="true">
+            {[2, 3].map((view) => view <= project.images && <img key={view} src={render(project, view, true)} alt="" decoding="async" />)}
+          </div>
+        </div>
+        <div className="walk-bars">
+          {projects.map((p, i) => (
+            <button key={p.slug} onClick={() => go(i)} aria-label={`Go to ${p.name}`} aria-current={i === target}>
+              <i data-on={i <= target} />
+              <span aria-hidden="true">{p.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

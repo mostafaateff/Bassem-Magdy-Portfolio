@@ -1,0 +1,48 @@
+# Exhibition designer portfolio
+
+React 19, TypeScript, Vite, React Router, GSAP (ScrollTrigger) and Lenis.
+
+    npm install
+    npm run dev      # local development
+    npm run build    # type-check and build to dist/
+
+## Put the real details in
+
+`src/data/profile.ts` holds the name, title, phone, email, statement, numbers, services, software and social links. `src/data/career.ts` holds the jobs, clients and shows. A client or show with a `project` slug shows that project's render.
+Also update `<title>` in `index.html`.
+
+## Edit projects
+
+`src/data/projects.ts` holds the text of all 30 projects. Below the texts, `order` sets the order everywhere, `featured` and `featuredBooths` choose what the home page shows. `event: true` puts a project under Events; everything else is a booth.
+
+`views` has one caption per extra render, in order. Optional `facts` (size, city, year) appear on the project page when filled in. Each project has a folder in `public/work/<slug>/`:
+
+| File | What it is |
+| --- | --- |
+| `1.webp`, `2.webp` ... | 1920x1080 renders. `1` is the hero |
+| `1-sm.webp` ... | The same at 960x540 |
+| `1-xs.webp` | The hero at 288x162, for the mosaic of stands on the home page |
+| `stand.webp` | Optional. The stand alone on transparency, trimmed tight. Its width / height goes in `ratio`, and `notes` point out its parts (`x`, `y` from 0 to 1; `lift` is the label's height above the stand). Without it the page skips the drawing |
+
+## Spacing, colours and type
+
+Distances and type sizes are the `--edge`, `--col`, `--space`, `--gap` and `--t-*` variables in `src/styles/base.css`. Sections share one 12-column `.grid`.
+All colours are the six variables at the top of `src/styles/base.css`. Headings are Instrument Serif, text is Geist.
+The shader in `src/lib/scene.ts` repeats the ink colour, so change it there too.
+
+## Structure
+
+- `src/pages/` Home, ProjectsPage (`/projects`, everything), EventsPage, BoothsPage, ProjectPage (`/work/<slug>`)
+- `src/sections/` Opening, About, Walk (full-screen projects), Events, Booths, Services, Experience (career to scale, clients and shows), Footer
+- `src/components/HallView.tsx` and `src/lib/scene.ts` the change of lights between projects (WebGL2). Keeps only the nearest images in memory, lowers resolution on slow devices, shows plain images without WebGL2
+- `src/lib/transition.tsx` page changes: a clicked render grows into its project page; other moves use the curtain
+- `src/components/EventFan.tsx` events as doors; `src/components/BoothWall.tsx` booths as a gallery wall
+- `src/components/SectionHead.tsx` the one heading used by every section and page; `TitleBlock.tsx` the fact cards, with `Icons.tsx`
+- `src/components/Drawing.tsx` a stand on paper with its parts pointed out
+- `src/components/Header.tsx` the bar, its project index and the mobile menu
+- `src/lib/motion.ts` smooth scroll and `useMotion`; respects reduced motion
+
+## Deploy
+
+`vercel.json` and `public/_redirects` handle direct links such as `/work/maee` on Vercel and Netlify.
+For a sub-folder, build with `VITE_BASE=/folder/ npm run build`.
