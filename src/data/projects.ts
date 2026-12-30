@@ -14,7 +14,7 @@ export interface Project {
   slug: string;
   name: string;
   kind: string;
-  /** Events and booths have their own pages; /projects shows both */
+  /** Events and booths have their own pages */
   event?: true;
   /** Width divided by height of stand.webp. Leave it out when there is no cut-out: the page then skips the drawing */
   ratio?: number;
@@ -26,8 +26,6 @@ export interface Project {
   notes?: Note[];
   /** Captions for renders 2, 3 and so on, in order */
   views: { title: string; text: string }[];
-  /** Optional details for the project page, e.g. { label: 'Size', value: '12 × 8 m' } */
-  facts?: { label: string; value: string }[];
 }
 
 /** Copy describes only what the renders show. */
@@ -43,7 +41,7 @@ const all: Project[] = [
     ],
     views: [
       { title: 'From above', text: 'The plan shows two lounges facing one shared centre, each sheltered by its own canopy.' },
-      { title: 'Approaching from the aisle', text: 'The nearer shell opens towards the walkway and shows its quilted lining before you step in.' },
+      { title: 'From across the hall', text: 'Both shells and the ring of screen read as one shape, long before you reach the stand.' },
     ],
   },
   {
@@ -378,7 +376,7 @@ const all: Project[] = [
   },
 ];
 
-/** Order on /projects, in the menu and in "Next project". A project missing from this list is not shown. */
+/** Order in the menu, on /events and /booths, and in the suggestions under a project. A project missing from this list is not shown. */
 const order = [
   'uns', 'wakan-muheer', 'tanafs', 'afaq', 'alinma', 'greening', 'stc-national-day', 'sce', 'folk', 'al-saedan',
   'maee', 'hail', 'talemia', 'ktc', 'wadi-alsafoh', 'sca', 'weqaya', 'dar-wa-emaar', 'sami-eid', 'channels-stc',
@@ -391,10 +389,8 @@ export const projects = pick(...order);
 export const events = projects.filter((p) => p.event);
 export const booths = projects.filter((p) => !p.event);
 
-/** Stands that take turns on the opening screen. They need a cut-out. */
-export const openers = pick('ktc', 'afaq', 'folk');
-/** The home page shows a selection; the full list is on /projects and /booths. */
-export const featured = pick('uns', 'wakan-muheer', 'tanafs', 'afaq', 'alinma', 'sca', 'folk');
+/** The projects shown one at a time on the home page and on /projects. */
+export const featured = pick('uns', 'tanafs', 'alinma', 'wawan');
 export const featuredBooths = pick('al-saedan', 'wadi-alsafoh', 'hail', 'sce', 'weqaya', 'maee', 'greening');
 
 export function bySlug(slug: string | undefined) {
@@ -408,3 +404,36 @@ export const render = (p: Project, n = 1, small = false) => `${base}work/${p.slu
 export const thumb = (p: Project) => `${base}work/${p.slug}/1-xs.webp`;
 /** The stand alone on transparency, trimmed tight. */
 export const stand = (p: Project) => `${base}work/${p.slug}/stand.webp`;
+
+export interface Opener {
+  project: Project;
+  /** The cut-out and its width divided by its height */
+  image: string;
+  ratio: number;
+  notes: Note[];
+}
+
+/** Stands that take turns on the opening screen, each on its own cut-out. */
+export const openers: Opener[] = [
+  {
+    project: bySlug('wakan-muheer')!,
+    image: `${base}work/wakan-muheer/stand.webp`,
+    ratio: 2.104,
+    notes: [
+      { x: 0.17, y: 0.24, title: 'Screen fascia', text: 'The picture bends with the curve.', lift: 1.5 },
+      { x: 0.4, y: 0.58, title: 'Open lounge', text: 'An upper deck behind glass.', lift: 4.5 },
+      { x: 0.84, y: 0.83, title: 'Site models', text: 'On round tables, lit from below.', lift: 0.5, flip: true },
+    ],
+  },
+  {
+    project: bySlug('afaq')!,
+    image: `${base}work/afaq/above.webp`,
+    ratio: 1.495,
+    notes: [
+      { x: 0.1, y: 0.2, title: 'Oak wave wall', text: 'Folds over the lounge.', lift: 1 },
+      { x: 0.42, y: 0.15, title: 'Hanging fascia', text: 'Repeats the wave overhead.', lift: 6.5 },
+      { x: 0.89, y: 0.47, title: 'Site models', text: 'Each on its own ring.', lift: 1.5, flip: true },
+    ],
+  },
+  { project: bySlug('folk')!, image: stand(bySlug('folk')!), ratio: bySlug('folk')!.ratio!, notes: bySlug('folk')!.notes!.map((n, i) => ({ ...n, lift: [1.5, 4.5, 0.5][i] })) },
+];

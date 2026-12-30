@@ -4,14 +4,13 @@ import { useLocation } from 'react-router-dom';
 import { mailHref, mailTarget, profile, whatsappHref } from '../data/profile';
 import { booths, bySlug, events, projects, render, type Project } from '../data/projects';
 import { GoLink } from '../lib/transition';
-import { BrushIcon, CalendarIcon, CaseIcon, ChatIcon, FrameIcon, MailIcon, PersonIcon, StandIcon } from './Icons';
+import { CalendarIcon, CaseIcon, ChatIcon, FrameIcon, MailIcon, PersonIcon, StandIcon } from './Icons';
 import { Mark } from './Logo';
 
 export const pages = [
   { to: '/projects', id: 'projects', label: 'Projects' },
   { to: '/events', id: 'events', label: 'Events' },
   { to: '/booths', id: 'booths', label: 'Booths' },
-  { to: '/#services', id: 'services', label: 'Services' },
   { to: '/#about', id: 'about', label: 'About' },
   { to: '/#experience', id: 'experience', label: 'Experience' },
 ];
@@ -21,7 +20,6 @@ const icons: Record<string, () => React.JSX.Element> = {
   projects: FrameIcon,
   events: CalendarIcon,
   booths: StandIcon,
-  services: BrushIcon,
   about: PersonIcon,
   experience: CaseIcon,
 };
@@ -173,6 +171,12 @@ export function Header() {
                   </GoLink>
                 );
               })}
+              <GoLink to={`${pathname}#contact`} onClick={close} style={{ '--i': pages.length } as React.CSSProperties}>
+                <span>Contact</span>
+                <i aria-hidden="true">
+                  <MailIcon />
+                </i>
+              </GoLink>
             </nav>
             <nav aria-label="Projects" className="bar-projects">
               {[
@@ -180,9 +184,7 @@ export function Header() {
                 { label: 'Booths', list: booths },
               ].map((group) => (
                 <div key={group.label}>
-                  <p>
-                    {group.label} <b>{group.list.length}</b>
-                  </p>
+                  <p>{group.label}</p>
                   <div>
                     {group.list.map((p) => (
                       <GoLink key={p.slug} to={`/work/${p.slug}`} from=".bar-preview img" onClick={close} onPointerEnter={() => setPreview(p)} onFocus={() => setPreview(p)} data-on={p === preview}>

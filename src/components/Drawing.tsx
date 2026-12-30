@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { stand, type Note, type Project } from '../data/projects';
+import type { Note } from '../data/projects';
 import { gsap } from '../lib/motion';
 
 const vars = (v: Record<string, number>) => v as CSSProperties;
@@ -8,11 +8,11 @@ const vars = (v: Record<string, number>) => v as CSSProperties;
  * A stand on paper with its parts pointed out. On wide screens each label sits at the end of its
  * line; on phones the points are numbered and the labels become a list underneath.
  */
-export function Drawing({ project, notes, eager = false }: { project: Project; notes: Note[]; eager?: boolean }) {
+export function Drawing({ image, ratio, name, notes, eager = false }: { image: string; ratio: number; name: string; notes: Note[]; eager?: boolean }) {
   return (
-    <div className="drawing" style={vars({ '--r': project.ratio ?? 1.78 })}>
+    <div className="drawing" style={vars({ '--r': ratio })}>
       <div className="drawing-stand">
-        <img src={stand(project)} alt={`${project.name} stand`} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+        <img src={image} alt={`${name} stand`} loading={eager ? 'eager' : 'lazy'} decoding="async" />
         {notes.map((n, i) => (
           <span key={n.title} className="drawing-mark" data-flip={n.flip} style={vars({ '--x': n.x, '--y': n.y, '--lift': n.lift })} aria-hidden="true">
             <i />

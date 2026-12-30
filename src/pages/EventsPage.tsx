@@ -13,7 +13,7 @@ export function EventsPage() {
   return (
     <main>
       <section className="events page dark" data-tone="ink">
-        <SectionHead title="Events" count={events.length} lead="Gatherings, celebrations and national days," text="designed from the gate to the last photo spot." main />
+        <SectionHead title="Events" lead="Gatherings, celebrations and national days," text="designed from the gate to the last photo spot." main />
         <EventFan />
       </section>
       <div className="chapters sheet" data-tone="paper">

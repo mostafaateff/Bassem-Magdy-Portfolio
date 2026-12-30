@@ -6,7 +6,7 @@ import { HELD, Scene, type SceneState } from '../lib/scene';
 /** Seconds the lights take to move from one project to the next */
 const CHANGE = 1.5;
 /** The same between two views of one project */
-const SWAP = 0.9;
+const SWAP = 0.95;
 
 interface Props {
   projects: Project[];
@@ -18,11 +18,15 @@ interface Props {
   at: RefObject<number>;
   /** How far the reader is through the opening sheet, 0 to 1. Without it there is no sheet */
   gate?: RefObject<number>;
+  /** The small render another view was chosen from: the new view grows out of it */
+  from?: RefObject<HTMLElement | null>;
   /** The lights have started to go down */
   onLeave: () => void;
   /** The lights of this project are coming up */
   onArrive: (index: number) => void;
-  /** Another render of the same project is fully lit */
+  /** Another view of the same project has started to take over */
+  onFly?: () => void;
+  /** It has arrived */
   onView?: () => void;
 }
 
@@ -30,13 +34,13 @@ interface Props {
  * Full-screen renders that hand over to each other by light. The change runs on its own clock, so
  * it always finishes cleanly wherever the reader stops scrolling.
  */
-export function HallView({ projects, target, view = 1, at, gate, onLeave, onArrive, onView }: Props) {
+export function HallView({ projects, target, view = 1, at, gate, from, onLeave, onArrive, onFly, onView }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLElement>(null);
-  const calls = useRef({ onLeave, onArrive, onView });
-  calls.current = { onLeave, onArrive, onView };
-  // The scene numbers its images: main renders first, then all second views, then all third ones
+  const calls = useRef({ onLeave, onArrive, onFly, onView });
+  calls.current = { onLeave, onArrive, onFly, onView };
+  // The scene numbers its images: main renders first, then all second views, and so on
   const count = projects.length;
   const key = target + count * (view - 1);
   const wanted = useRef(key);
@@ -48,6 +52,7 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
   useEffect(() => {
     if (!plain) return void prepare.current(key);
     if (view === 1) calls.current.onArrive(target);
+    calls.current.onFly?.();
     calls.current.onView?.();
   }, [key, target, view, plain]);
 
@@ -56,7 +61,7 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
     const el = box.current!;
     let scene: Scene;
     try {
-      scene = new Scene(canvas.current!, [1, 2, 3].flatMap((n) => projects.map((p) => render(p, n))));
+      scene = new Scene(canvas.current!, Array.from({ length: Math.max(...projects.map((p) => p.images)) }, (_, i) => i + 1).flatMap((n) => projects.map((p) => render(p, n))));
     } catch {
       setPlain(true);
       return;
@@ -81,6 +86,11 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
     let ageB = 0;
     let time = 0;
     let through = gate?.current ?? 1;
+    // Images reach the graphics card only while nothing moves, so no upload ever costs a frame
+    let running = false;
+    let before = at.current;
+    const waiting: (() => void)[] = [];
+    const calm = () => (running ? new Promise<void>((go) => waiting.push(go)) : Promise.resolve());
     const s = scene.state;
     s.a = s.b = wanted.current;
     const pointer = { x: 0, y: 0 };
@@ -96,7 +106,8 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
       // Screens that cannot keep up get fewer pixels, but never so few that the render looks soft.
       // The first seconds are skipped: images are still being decoded then
       if (!settled && shown) settled = now + 2500;
-      slow = settled && now > settled && gap > 24 && gap < 1000 ? slow + 1 : Math.max(0, slow - 0.5);
+      const resting = s.a === s.b;
+      slow = resting && settled && now > settled && gap > 24 && gap < 1000 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 12 && scale > 0.8) {
         scale = Math.max(0.8, scale * 0.8);
         slow = 0;
@@ -110,13 +121,22 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
         // Another view of the same project leaves the caption alone
         same = s.a % count === s.b % count;
         arrived = same;
-        if (!same) calls.current.onLeave();
+        if (same) {
+          const slot = from?.current?.getBoundingClientRect();
+          if (slot) {
+            const own = el.getBoundingClientRect();
+            s.slot = [slot.left - own.left, slot.top - own.top, slot.width, slot.height];
+            s.fly = 0;
+          }
+          calls.current.onFly?.();
+        } else calls.current.onLeave();
       }
       if (s.a !== s.b) {
         // Hurry when the reader is already past the project being lit
         time += step * (wanted.current === s.b ? 1 : 1.7);
         const t = Math.min(1, time / (same ? SWAP : CHANGE));
         s.mix = t * t * (3 - 2 * t);
+        if (s.fly >= 0) s.fly = t * t * t * (t * (6 * t - 15) + 10);
         if (!arrived && t > 0.46) {
           arrived = true;
           calls.current.onArrive(s.b % count);
@@ -124,6 +144,7 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
         if (t === 1) {
           s.a = s.b;
           s.mix = 0;
+          s.fly = -1;
           ageA = ageB;
           if (same) calls.current.onView?.();
         }
@@ -147,22 +168,25 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
       s.za = camera(s.a % count, ageA);
       s.zb = camera(s.b % count, ageB);
       scene.draw();
+      if (s.a === s.b && ageB > 0.25 && through === goal && Math.abs(at.current - before) < 0.0005) waiting.shift()?.();
+      before = at.current;
       if (!shown && scene.has(s.a)) {
         shown = true;
         setLive(true);
       }
     };
 
-    // The project asked for comes first, then its neighbours, one at a time
+    // The project asked for comes first, then the next one, its own other views, and the rest
     prepare.current = async (index) => {
       const own = index % count;
-      for (const i of [index, own + 1, own - 1, own + 2, own]) {
-        if (i < 0 || (i !== index && i >= count)) continue;
+      const mains = (list: number[]) => list.filter((i) => i >= 0 && i < count);
+      const views = Array.from({ length: projects[own].images }, (_, i) => own + count * i);
+      for (const i of [index, ...mains([own + 1]), ...views, ...mains([own - 1, own + 2])]) {
         if (Math.abs((wanted.current % count) - own) > 1) return;
-        await scene.load(i).catch(() => undefined);
+        await scene.load(i, i === index ? undefined : calm).catch(() => undefined);
       }
       const now = wanted.current % count;
-      scene.keep([s.a, s.b, wanted.current, now - 2, now - 1, now, now + 1, now + 2]);
+      if (now === own) scene.keep([s.a, s.b, wanted.current, ...views, now - 2, now - 1, now, now + 1, now + 2]);
     };
 
     const resize = new ResizeObserver(() => {
@@ -172,7 +196,9 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
     const visible = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (entry.isIntersecting) frame = requestAnimationFrame(tick);
+      running = entry.isIntersecting;
+      if (!running) waiting.splice(0).forEach((go) => go());
+      if (running) frame = requestAnimationFrame(tick);
     });
     visible.observe(el);
     const near = new IntersectionObserver(
@@ -194,6 +220,8 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
 
     return () => {
       cancelAnimationFrame(frame);
+      running = false;
+      waiting.splice(0).forEach((go) => go());
       resize.disconnect();
       visible.disconnect();
       near.disconnect();
@@ -201,15 +229,15 @@ export function HallView({ projects, target, view = 1, at, gate, onLeave, onArri
       window.removeEventListener('pointermove', move);
       scene.dispose();
     };
-  }, [projects, count, plain, at, gate]);
+  }, [projects, count, plain, at, gate, from]);
 
   const still = projects[plain ? target : 0];
   return (
     <div ref={box} className="hall" data-live={live} data-plain={plain} role="img" aria-label={projects[target].name}>
       {!live && <img key={`${still.slug}-${view}`} src={render(still, plain ? view : 1)} alt="" loading="lazy" />}
       <canvas ref={canvas} />
-      {/* The part of the screen the picture covers: a project page opens from here */}
-      <i ref={area} className="hall-area" data-view={view} />
+      {/* The part of the screen the picture covers */}
+      <i ref={area} className="hall-area" />
     </div>
   );
 }

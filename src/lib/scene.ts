@@ -33,6 +33,10 @@ export interface SceneState {
   picH: number;
   /** 1 keeps every edge of the picture in view, 0 lets it fill its place and lose its sides */
   whole: number;
+  /** Two views trading places: how far `b` has grown out of `slot` over `a`, 0 to 1. Below 0 the light does the change */
+  fly: number;
+  /** The small frame `b` comes from and `a` goes to, in pixels: left, top, width, height */
+  slot: [number, number, number, number];
 }
 
 /** Size of the picture while it is held inside the logo */
@@ -47,8 +51,9 @@ precision highp float;
 in vec2 v; out vec4 o;
 uniform sampler2D ia, ib;
 uniform vec2 res, drift;
-uniform float t, za, zb, way, cut, view, dpr, whole;
+uniform float t, za, zb, way, cut, view, dpr, whole, fly;
 uniform vec2 aim, hold, pic;
+uniform vec4 slot;
 const float HELD = ${HELD.toFixed(2)};
 const vec3 LUMA = vec3(.3, .59, .11);
 
@@ -104,7 +109,40 @@ vec3 show(sampler2D img, vec2 uv, float level) {
   return mix(vec3(.0235, .1412, .1765), soft / 8., near * .62) * level;
 }
 
+// One of the two renders on its way between the small frame and its full place
+vec4 card(sampler2D img, vec2 px, float full, float z, float round) {
+  vec4 room = vec4(0., (pic.x - pic.y * .5) * res.y, res.x, pic.y * res.y);
+  vec4 r = mix(slot, room, full);
+  float ratio = r.z / r.w / (16. / 9.);
+  vec2 uv = ((px - r.xy) / r.zw - .5) * (ratio > 1. ? vec2(1., 1. / ratio) : vec2(ratio, 1.));
+  // Ends exactly where the resting picture is, camera and all
+  float still = whole > 0. ? 0. : full;
+  uv = .5 + uv / mix(1., 1.015 + .055 * z, still) + drift * still;
+  vec2 d = abs(px - r.xy - r.zw * .5) - r.zw * .5 + round;
+  return vec4(texture(img, uv, -.5).rgb, length(max(d, 0.)) + min(max(d.x, d.y), 0.) - round);
+}
+
+vec3 trade() {
+  vec2 px = vec2(v.x, 1. - v.y) * res;
+  vec2 a = frame(za), b = frame(zb);
+  vec2 past = max(abs(b - .5) - .5, 0.);
+  // Behind both: the same two renders out of focus. Around a phone's picture it is the light on the hall
+  vec3 color = whole > 0. && past.x + past.y > 0.
+    ? mix(show(ia, a, 1.), show(ib, b, 1.), fly)
+    : mix(textureLod(ia, a, 5.5).rgb, textureLod(ib, b, 5.5).rgb, fly) * .5;
+  float round = 10. * dpr;
+  vec4 back = card(ia, px, 1. - fly, za, round * min(1., fly * 8.));
+  color = mix(color, back.rgb * (1. - .5 * fly), 1. - smoothstep(-.75, .75, back.a));
+  vec4 front = card(ib, px, fly, zb, round * min(1., (1. - fly) * 8.));
+  color *= 1. - .5 * exp(-max(front.a, 0.) / (34. * dpr)) * (1. - fly);
+  return mix(color, front.rgb, 1. - smoothstep(-.75, .75, front.a));
+}
+
 void main() {
+  if (fly >= 0.) {
+    o = vec4(trade(), 1.);
+    return;
+  }
   float side = way > 0. ? v.x : 1. - v.x;
   // The change crosses the hall instead of happening everywhere at once
   float local = clamp(t * 1.35 - side * .35, 0., 1.);
@@ -126,7 +164,7 @@ void main() {
 }`;
 
 export class Scene {
-  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0, cut: 0, cutX: 0, cutY: 0, holdX: 0, holdY: 0, view: 1, picY: 0.5, picH: 1, whole: 0 };
+  readonly state: SceneState = { a: 0, b: 0, mix: 0, way: 1, za: 0, zb: 0, x: 0, y: 0, cut: 0, cutX: 0, cutY: 0, holdX: 0, holdY: 0, view: 1, picY: 0.5, picH: 1, whole: 0, fly: -1, slot: [0, 0, 1, 1] };
   private gl: WebGL2RenderingContext;
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private textures = new Map<number, WebGLTexture>();
@@ -153,7 +191,7 @@ export class Scene {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way', 'cut', 'view', 'aim', 'hold', 'dpr', 'pic', 'whole']) this.uniforms[name] = gl.getUniformLocation(program, name);
+    for (const name of ['res', 'drift', 't', 'za', 'zb', 'way', 'cut', 'view', 'aim', 'hold', 'dpr', 'pic', 'whole', 'fly', 'slot']) this.uniforms[name] = gl.getUniformLocation(program, name);
     ['ia', 'ib'].forEach((name, unit) => gl.uniform1i(gl.getUniformLocation(program, name), unit));
   }
 
@@ -161,11 +199,12 @@ export class Scene {
     return this.textures.has(index);
   }
 
-  /** Decodes off the main thread, then uploads. Safe to call repeatedly. */
-  load(index: number): Promise<void> {
+  /** Decodes off the main thread, waits for `calm`, then uploads. Safe to call repeatedly. */
+  load(index: number, calm?: () => Promise<void>): Promise<void> {
     const started = this.pending.get(index);
     if (started) return started;
-    const job = decode(this.sources[index]).then((image) => {
+    const job = decode(this.sources[index]).then(async (image) => {
+      await calm?.();
       if (!this.closed) this.textures.set(index, this.upload(image));
       image.close();
     });
@@ -227,6 +266,8 @@ export class Scene {
     gl.uniform1f(u.view, s.view);
     gl.uniform1f(u.dpr, ratio);
     gl.uniform1f(u.whole, s.whole);
+    gl.uniform1f(u.fly, b ? s.fly : -1);
+    gl.uniform4f(u.slot, s.slot[0] * ratio, s.slot[1] * ratio, s.slot[2] * ratio, s.slot[3] * ratio);
     gl.uniform2f(u.pic, s.picY, s.picH);
     gl.uniform2f(u.aim, s.cutX * ratio, s.cutY * ratio);
     gl.uniform2f(u.hold, s.holdX * ratio, s.holdY * ratio);

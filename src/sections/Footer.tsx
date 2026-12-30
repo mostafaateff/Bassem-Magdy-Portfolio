@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Arrow } from '../components/Arrow';
+import { HallStage } from '../components/HallStage';
 import { ButtonFace, CopyIcon, DoneIcon, PhoneIcon } from '../components/Controls';
 import { ChatIcon, MailIcon } from '../components/Icons';
 import { pages } from '../components/Header';
 import { Logo } from '../components/Logo';
 import { Roll } from '../components/Roll';
 import { fullName, mailHref, mailTarget, phoneHref, profile, whatsappHref } from '../data/profile';
-import { gsap, revealLines, scrollTo, useMotion } from '../lib/motion';
+import { revealLines, scrollTo, useMotion } from '../lib/motion';
 import { GoLink } from '../lib/transition';
 
 export function Footer() {
@@ -15,7 +16,6 @@ export function Footer() {
 
   useMotion(footer, (root) => {
     revealLines('h2 .mask > *', root, 'top 65%');
-    gsap.from('.contact-row', { '--line': 0, duration: 1.4, ease: 'expo.inOut', stagger: 0.12, scrollTrigger: { trigger: '.contact-rows', start: 'top 85%' } });
   });
 
   useEffect(() => {
@@ -35,13 +35,14 @@ export function Footer() {
 
   return (
     <footer ref={footer} className="footer dark" id="contact" data-tone="ink">
-      <div className="contact grid">
+      <HallStage />
+      <div className="contact">
         <h2>
           <span className="mask">
-            <span>Let’s build your</span>
+            <span>Let’s build</span>
           </span>
           <span className="mask">
-            <span>next stand</span>
+            <span>your next stand</span>
           </span>
         </h2>
 
@@ -74,9 +75,6 @@ export function Footer() {
               <a className="round" href={phoneHref} aria-label={`Call ${profile.phone}`} title="Call">
                 <PhoneIcon />
               </a>
-              <a className="button" href={whatsappHref} target="_blank" rel="noreferrer">
-                <ButtonFace icon={<ChatIcon />}>WhatsApp</ButtonFace>
-              </a>
             </div>
           </div>
         </div>
@@ -88,7 +86,7 @@ export function Footer() {
           <p>
             {profile.title}
             <br />
-            {profile.location}. {profile.region}
+            Based in {profile.location}. {profile.region}
           </p>
         </div>
         <nav aria-label="Footer">

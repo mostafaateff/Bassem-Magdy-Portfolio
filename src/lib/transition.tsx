@@ -21,7 +21,7 @@ function takeOff(image: HTMLElement, slug: string) {
   const width = document.documentElement.clientWidth;
   const height = window.innerHeight;
   const cover = (w: number, h: number) => Math.max(w, (h * 16) / 9);
-  // A project page shows the render whole on a phone, 68px from the top, and fills the screen elsewhere
+  // A project page shows the render whole on a phone, 68px from the top. Elsewhere it fills the screen
   const phone = window.matchMedia('(max-width: 900px)').matches;
   const full = phone ? width : cover(width, height);
   const rest = phone ? 68 + (width * 9) / 32 - height / 2 : 0;
@@ -30,10 +30,8 @@ function takeOff(image: HTMLElement, slug: string) {
   flight.className = 'flight';
   flight.innerHTML = '<i></i><div><img alt=""><img alt=""></div>';
   const [small, large] = flight.querySelectorAll('img');
-  // The projects walk may be showing another view of the project
-  const view = Number(image.dataset.view) || 1;
-  small.src = render(project, view, true);
-  large.src = render(project, view);
+  small.src = render(project, 1, true);
+  large.src = render(project);
   large.style.opacity = '0';
   void large.decode().then(() => gsap.to(large, { opacity: 1, duration: 0.25 }), () => undefined);
   flight.querySelectorAll('img').forEach((img) => (img.style.width = `${full}px`));

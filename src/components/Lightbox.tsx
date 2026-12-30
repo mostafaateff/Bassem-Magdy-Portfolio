@@ -32,12 +32,12 @@ export function Lightbox({ project, index, onChange, onClose }: Props) {
         if (e.key === 'ArrowLeft') step(-1);
       }}
     >
-      <img key={index} src={render(project, index)} alt={`${project.name}, view ${index} of ${project.images}`} />
+      <img key={index} src={render(project, index)} alt={`${project.name}${index > 1 ? `. ${project.views[index - 2].title}` : ''}`} />
       <div className="lightbox-bar">
         <span aria-live="polite">
           {index > 1 ? `${project.name}. ${project.views[index - 2].title}` : project.name}
         </span>
-        <Stepper onStep={step} back="Previous view" next="Next view" count={`${index} of ${project.images}`} />
+        <Stepper onStep={step} back="Previous view" next="Next view" />
         <button className="round" onClick={() => dialog.current?.close()} aria-label="Close">
           <CloseIcon />
         </button>

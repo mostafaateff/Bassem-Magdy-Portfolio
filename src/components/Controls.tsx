@@ -21,18 +21,15 @@ interface StepperProps {
   onStep: (way: 1 | -1) => void;
   back: string;
   next: string;
-  /** Shown between the arrows, e.g. "2 of 3" */
-  count?: string;
 }
 
 /** Previous and next in one capsule. */
-export function Stepper({ onStep, back, next, count }: StepperProps) {
+export function Stepper({ onStep, back, next }: StepperProps) {
   return (
     <div className="stepper">
       <button onClick={() => onStep(-1)} aria-label={back}>
         <Arrow back />
       </button>
-      {count && <span aria-live="polite">{count}</span>}
       <button onClick={() => onStep(1)} aria-label={next}>
         <Arrow />
       </button>

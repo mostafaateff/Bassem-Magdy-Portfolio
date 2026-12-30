@@ -27,14 +27,16 @@ export function About() {
 
   return (
     <section ref={section} className="about sheet" id="about" data-tone="paper">
-      <h2 className="sr-only">About</h2>
-      <p className="statement">
-        {profile.statement.split(' ').map((word, i) => (
-          <span key={i}>{word} </span>
-        ))}
-      </p>
+      <div className="about-head">
+        <h2 className="ruled">About</h2>
+        <p className="statement">
+          {profile.statement.split(' ').map((word, i) => (
+            <span key={i}>{word} </span>
+          ))}
+        </p>
+      </div>
 
-      {/* Each number is drawn with the thing it counts: a light per year, a render per stand and event */}
+      {/* The years are drawn as lights, the stands and events as their own renders */}
       <div className="proof">
         <div className="proof-card proof-years">
           <p className="proof-label">Years of experience</p>
@@ -61,7 +63,7 @@ export function About() {
         <div className="proof-card proof-stands">
           <div className="proof-top">
             <p className="proof-label">Exhibition stands</p>
-            <p className="proof-number" data-value={booths.length}>{booths.length}</p>
+            <p>Compact corners to double-deck pavilions</p>
           </div>
           <div className="proof-wall">
             {booths.map((p) => (
@@ -75,7 +77,7 @@ export function About() {
         <div className="proof-card proof-events">
           <div className="proof-top">
             <p className="proof-label">Event environments</p>
-            <p className="proof-number" data-value={events.length}>{events.length}</p>
+            <p>Evenings, gatherings and national days</p>
           </div>
           <div className="proof-doors">
             {events.map((p) => (

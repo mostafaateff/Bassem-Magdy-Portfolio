@@ -54,7 +54,7 @@ export interface Plot {
   mark: Mark;
   /** Place on the floor: row / column / height / width, as a CSS grid-area */
   at: string;
-  /** Slug of a project in projects.ts: the plot then shows its render and opens it */
+  /** Slug of a project in projects.ts: the plot then shows its render */
   project?: string;
 }
 

@@ -46,7 +46,8 @@ export function BoothWall({ projects }: { projects: Project[] }) {
   );
 }
 
-function Print({ project, span }: { project: Project; span: number }) {
+/** One booth or event: its render, its name and what it is. Pointing at it shows a second view. */
+export function Print({ project, span = 4 }: { project: Project; span?: number }) {
   // The second view is only downloaded when someone reaches for it
   const [reached, setReached] = useState(false);
   return (

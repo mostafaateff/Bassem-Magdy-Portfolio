@@ -3,8 +3,6 @@ import { gsap, revealLines, useMotion } from '../lib/motion';
 
 interface Props {
   title: string;
-  /** Number of items in the section, set small beside the title */
-  count?: number;
   /** Said first, in full colour */
   lead: string;
   /** Continues the sentence in a quieter colour */
@@ -16,22 +14,23 @@ interface Props {
 }
 
 /** One heading for the whole site: title, a sentence in two tones, an action, and the line they stand on. */
-export function SectionHead({ title, count, lead, text, main = false, children }: Props) {
+export function SectionHead({ title, lead, text, main = false, children }: Props) {
   const head = useRef<HTMLElement>(null);
   useMotion(head, (root) => {
     const start = main ? 'top bottom' : 'top 78%';
     revealLines('.mask > *', root, start);
-    gsap.from('.head-count, .head-text, .head-action', { autoAlpha: 0, duration: 0.9, ease: 'power2.out', stagger: 0.1, delay: 0.35, scrollTrigger: { trigger: root, start } });
-    gsap.from('.head-line', { scaleX: 0, duration: 1.5, ease: 'expo.inOut', scrollTrigger: { trigger: root, start } });
+    gsap.from('.head-text, .head-action', { autoAlpha: 0, duration: 0.9, ease: 'power2.out', stagger: 0.1, delay: 0.35, scrollTrigger: { trigger: root, start } });
+    gsap.from('.head-line, .head-name > i', { scaleX: 0, duration: 1.5, ease: 'expo.inOut', scrollTrigger: { trigger: root, start } });
   });
   const Title = main ? 'h1' : 'h2';
   return (
     <header ref={head} className="head">
-      <div className="head-title">
-        <Title className="mask">
+      {/* The gold line is as long as the title */}
+      <div className="head-name">
+        <Title className="head-title mask">
           <span>{title}</span>
         </Title>
-        {count !== undefined && <span className="head-count">{count}</span>}
+        <i />
       </div>
       <p className="head-text">
         {lead} <span>{text}</span>

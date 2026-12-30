@@ -7,7 +7,7 @@ export function BoothsPage() {
   useTitle('Booths');
   return (
     <main className="booths page sheet" data-tone="paper">
-      <SectionHead title="Booths" count={booths.length} lead="Exhibition stands," text="from a compact corner to a double-deck pavilion." main />
+      <SectionHead title="Booths" lead="Exhibition stands," text="from a compact corner to a double-deck pavilion." main />
       <BoothWall projects={booths} />
     </main>
   );
